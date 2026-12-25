@@ -103,7 +103,7 @@ func _ready():
 	menu.size.x = 480
 	menu.add_theme_constant_override("separation",14)
 	heading("A R C A N U M")
-	card("Cinco reinos  •  100 inimigos  •  v0.6.0\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
+	card("Cinco reinos  •  100 inimigos  •  v0.6.1\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
 	refresh()
 
 func heading(title):
@@ -251,7 +251,14 @@ func resolve_zones(dt):
 
 func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO):
 	var bolt = Art.piece(self,origin+Vector3.UP*hero.scale.x,Vector3(0.14,0.14,0.65),Powers.COLORS[school] if school else color)
-	arrows.append({"body":bolt,"target":target,"value":value,"school":school,"elemental":elemental,
+	var elements = []
+	if school>0:
+		elements.append(school)
+	elif value==0:
+		for e in range(1,6):
+			if powers.ranks[e]>0:
+				elements.append(e)
+	arrows.append({"elements":elements,"body":bolt,"target":target,"value":value,"school":school,"elemental":elemental,
 		"dir":direction,"bounce":spells.learned.has(10),"life":2.0})
 
 func shoot(repeated=false):
@@ -344,7 +351,7 @@ func upgrade(index):
 		color = Powers.COLORS[index]
 	else:
 		spells.learn(index)
-		color = Powers.COLORS[spells.card(index)[1]]
+		color = Powers.COLORS[0]
 	resume()
 
 func refresh():

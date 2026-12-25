@@ -13,6 +13,7 @@ var orbs = []
 var rewards = []
 
 func _ready():
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func flash(kind, origin, destination, duration):
@@ -30,6 +31,8 @@ func impact(enemy, hero, ranks, links):
 		if i==3:
 			dest = hero.position+Vector3.UP*hero.scale.x
 		if i==4:
+			if links.is_empty():
+				flash(4,point+Vector3.UP*2,point,0.3)
 			for link in links:
 				flash(4,point,link+Vector3.UP,0.22)
 			continue
@@ -56,10 +59,14 @@ func advance(dt):
 
 func _draw():
 	draw_weather()
+	draw_elemental_flight()
 	for fx in bursts:
 		var t = fx.age/fx.duration
 		var p = fx.start
 		var c = Color(Color(Powers.COLORS[fx.kind%6]),1.0-t*t)
+		if fx.kind >= 1 and fx.kind <= 5:
+			draw_circle(p,26+18*t,Color(c,0.24*c.a))
+			draw_arc(p,12+31*t,0,TAU,32,c,3*(1-t)+0.5,true)
 		match fx.kind:
 			0:
 				for j in 8:
@@ -220,13 +227,13 @@ func draw_spells():
 			for side in [-1,1]:
 				draw_circle(pt+Vector2(side*7,-4+sin(clock*15)*3),5,Color(tint,0.7))
 		draw_circle(pt,13,Color(tint,0.2))
-		draw_circle(pt,7,tint)
-		draw_circle(pt,3,Color.WHITE)
+		sigil(pt,id%5+1,clock*6,0.88)
 	for rune in s.runes:
 		var pt = cam.unproject_position(rune.pos)
 		var info = s.card(rune.id)
 		var tint = Color(Powers.COLORS[info[1]])
 		draw_circle(pt,20,Color("08142dcf"))
+		sigil(pt,info[1],clock*6,0.62)
 		draw_arc(pt,20,0,TAU*(1-rune.age/9),40,tint,2,true)
 		draw_polyline(PackedVector2Array([pt+Vector2.UP*13,pt+Vector2.RIGHT*9,pt+Vector2.DOWN*13,pt+Vector2.LEFT*9,pt+Vector2.UP*13]),tint,3,true)
 		ink(pt+Vector2(-48,36),info[0],tint,13)
@@ -237,3 +244,71 @@ func draw_spells():
 				draw_circle(pt+Vector2.UP.rotated(j*TAU/6)*8,8,Color.WHITE)
 			draw_circle(pt+Vector2(11,3),8,Color("362a46"))
 			draw_circle(pt+Vector2(14,1),2,Color.WHITE)
+
+# Screen-space silhouettes stay legible at the scale of all five arenas.
+func sigil(p,e,phase,scale_factor=1.0):
+	var c = Color(Powers.COLORS[e])
+	draw_set_transform(p,phase*0.3 if e==1 else 0,Vector2.ONE*scale_factor)
+	draw_circle(Vector2.ZERO,17,Color(c,0.19))
+	draw_circle(Vector2.ZERO,11,Color("09112aae"))
+	match e:
+		1:
+			for j in 6:
+				var v = Vector2.UP.rotated(j*TAU/6)
+				draw_line(Vector2.ZERO,v*12,c,2,true)
+				for signum in [-1,1]:
+					draw_line(v*5,v*8+v.orthogonal()*3*signum,c,1.5,true)
+		2:
+			for i in 3:
+				var base = Vector2((i-1)*5,3)
+				var tip = base+Vector2(sin(phase+i)*4,-13-6*(i%2))
+				draw_colored_polygon(PackedVector2Array([base+Vector2.LEFT*5,tip,base+Vector2.RIGHT*5]),c)
+			draw_circle(Vector2(0,3),7,Color("ffb32c"))
+			draw_circle(Vector2(0,4),4,Color("fff7bc"))
+		3:
+			draw_circle(Vector2.ZERO,9,c)
+			draw_circle(Vector2(4,-3),8,Color("291346"))
+			draw_arc(Vector2.ZERO,13,phase,phase+PI,18,c,2,true)
+		4:
+			draw_polyline(PackedVector2Array([Vector2(5,-12),Vector2(-6,1),Vector2(5,-1),Vector2(-5,12)]),c,5,true)
+			draw_polyline(PackedVector2Array([Vector2(5,-12),Vector2(-6,1),Vector2(5,-1),Vector2(-5,12)]),Color.WHITE,1.6,true)
+		5:
+			for j in 3:
+				var center = Vector2.UP.rotated(j*TAU/3+phase*0.4)*6
+				draw_circle(center,5,c)
+				draw_circle(center+Vector2(-1,-1),2,Color("27744f"))
+	draw_set_transform(Vector2.ZERO)
+
+func draw_elemental_flight():
+	if not is_instance_valid(arena):
+		return
+	var cam = get_viewport().get_camera_3d()
+	var phase = clock*7
+	for arrow in arena.arrows:
+		var bolt = arrow.body
+		var p = cam.unproject_position(bolt.position)
+		var axis = p.direction_to(cam.unproject_position(bolt.position+bolt.global_basis.z))
+		for i in arrow.elements.size():
+			var e = arrow.elements[i]
+			var c = Color(Powers.COLORS[e])
+			var prev = p
+			for j in range(1,9):
+				var offset = sin(phase+j*0.6+i*2)*4
+				if e==4:
+					offset = (1 if j%2 else -1)*4
+				var tip = p+axis*j*6+axis.orthogonal()*offset
+				draw_line(prev,tip,Color(c,1.0-j*0.1),7-j*0.7,true)
+				prev = tip
+			sigil(p+axis*i*13,e,phase,1.0 if i==0 else 0.65)
+	var center = cam.unproject_position(arena.hero.position+Vector3.UP*0.85)
+	for id in arena.spells.learned:
+		if id>=30 and id<35 and arena.spells.shield>=1:
+			var angle = id*TAU/5+clock*0.75
+			draw_arc(center,34,angle-0.55,angle+0.55,22,Color(Powers.COLORS[id%5+1]),4,true)
+			sigil(center+Vector2.RIGHT.rotated(angle)*34,id%5+1,phase,0.72)
+	for f in actors:
+		var pos = cam.unproject_position(f.body.position)
+		if f.freeze>0 or f.ice>0:
+			sigil(pos+Vector2(-15,-12),1,phase,0.76)
+		if f.poison>0 or f.get("toxin",0)>0 or f.get("venom",0)>0:
+			sigil(pos+Vector2(15,-12),5,phase,0.76)
