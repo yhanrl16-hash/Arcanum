@@ -4,6 +4,8 @@ const NAMES = ["Arquearia","Gelo","Fogo","Magia sombria","Relâmpago","Veneno"]
 const INFO = ["+5 de dano por flecha","Lentidão por mais 0,6 s","Explosão de +6 de dano ao redor","Recupere +1 de vida por acerto","+8 de dano em outro alvo próximo","+4 de dano por segundo por 3 s"]
 const COLORS = ["ffda83","83edff","ff8c62","d7a1ff","ffff74","9fff85"]
 var ranks = [0,0,0,0,0,0]
+var previous_skip = -1
+var chain_target = null
 
 func options():
 	var pool = []
@@ -11,13 +13,18 @@ func options():
 		if ranks[i] < 5:
 			pool.append(i)
 	pool.shuffle()
-	return pool.slice(0,3)
+	if pool.size() > 5:
+		if pool.back() == previous_skip:
+			pool.push_front(pool.pop_back())
+		previous_skip = pool.pop_back()
+	return pool
 
 func hit(enemy, enemies):
 	enemy.hp -= 12 + ranks[0]*5
 	enemy.ice = ranks[1]*0.6
 	if ranks[5]:
 		enemy.poison = 3.0
+	chain_target = null
 	var nearest = null
 	var distance = 5.0
 	for other in enemies:
@@ -28,6 +35,7 @@ func hit(enemy, enemies):
 			other.hp -= ranks[2]*6
 		if d < distance:
 			nearest = other
+			chain_target = other.body
 			distance = d
 	if nearest != null:
 		nearest.hp -= ranks[4]*8
