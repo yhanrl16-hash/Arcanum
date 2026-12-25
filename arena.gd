@@ -95,7 +95,7 @@ func _ready():
 	menu.size.x = 480
 	menu.add_theme_constant_override("separation",14)
 	heading("A R C A N U M")
-	card("Cinco reinos  •  100 inimigos  •  v0.3.0\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
+	card("Cinco reinos  •  100 inimigos  •  v0.4.0\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
 	refresh()
 
 func heading(title):
@@ -159,6 +159,8 @@ func build_stage():
 	var camera = Art.build(scenery,stage)
 	camera.current = true
 	camera.size = 31.5
+	effects.region = stage
+	effects.shots.clear()
 
 func summon():
 	var index = kills - stage*Campaign.PER_STAGE + foes.size()+1
@@ -170,6 +172,50 @@ func summon():
 	body.position = Vector3(randf_range(-5.5,5.5),0,11*side)
 	foe.body = body
 	foes.append(foe)
+
+func move_shots(dt):
+	for shot in effects.shots.duplicate():
+		shot.pos += shot.dir*dt*8.0
+		if shot.pos.distance_to(hero.position)<0.67:
+			take_damage(shot.damage)
+			effects.shots.erase(shot)
+		elif absf(shot.pos.x)>7 or absf(shot.pos.z)>13:
+			effects.shots.erase(shot)
+
+# Lock the destination before warning the player. No homing after the warning.
+func special_attack(foe,goal,dt):
+	if foe.kind not in ["archer","charger"]:
+		return false
+	var body = foe.body
+	var distance = body.position.distance_to(goal)
+	var archer = foe.kind=="archer"
+	if foe.dash:
+		var speed = 12.0 if foe.ice<=0 else 6.0
+		body.position = body.position.move_toward(foe.aim,speed*dt)
+		if body.position.distance_to(goal)<1.0:
+			take_damage(foe.attack+4)
+		if body.position.is_equal_approx(foe.aim):
+			foe.dash = false
+		return true
+	if foe.windup>0:
+		turn(body,foe.aim-body.position,dt)
+		foe.windup = maxf(0,foe.windup-dt)
+		if foe.windup<=0:
+			foe.cast = 2.3
+			if archer:
+				effects.shots.append({"pos":body.position,"dir":body.position.direction_to(foe.aim),"damage":foe.attack})
+			else:
+				foe.dash = true
+		return true
+	foe.cast -= dt
+	if distance<=(10.0 if archer else 7.5) and distance>0.2 and foe.cast<=0:
+		foe.aim = goal
+		foe.windup = 0.88
+		return true
+	if archer and distance<=8.0 and distance>0.2:
+		turn(body,goal-body.position,dt)
+		return true
+	return false
 
 func take_damage(amount):
 	if immunity>0 or health<=0:
@@ -265,7 +311,7 @@ func stats():
 			effect = "%.1f s de lentidão" % (powers.ranks[1]*0.6)
 		elif i==3:
 			effect = "%d de cura" % restored
-		summary.text += "\n%s   •   Nv. %d   •   %s" % [Powers.NAMES[i],powers.ranks[i],effect]
+		summary.text += "\n%s   •   Grau %d   •   %s" % [Powers.NAMES[i],powers.ranks[i],effect]
 	var panel = StyleBoxFlat.new()
 	panel.bg_color = Color("0c162bf5")
 	panel.set_content_margin_all(10)
@@ -342,13 +388,14 @@ func _physics_process(dt):
 	immunity -= dt
 	collect_xp(dt)
 	resolve_zones(dt)
+	move_shots(dt)
 	if health<=0:
 		check_round()
 		return
 	var remaining = (stage+1)*Campaign.PER_STAGE-kills-foes.size()
 	if spawn <= 0 and (remaining>1 or (remaining==1 and foes.is_empty())):
 		summon()
-		spawn = maxf(0.52,1.82-level*0.16)
+		spawn = maxf(0.78,1.98-level*0.115)
 	var moving = axis.length()>0.09
 	var desired = Vector3(axis.x,0,axis.y)*move_speed() if moving else Vector3.ZERO
 	velocity = velocity.move_toward(desired,move_speed()*dt*(7 if moving else 12))
@@ -370,6 +417,7 @@ func _physics_process(dt):
 			effects.flash(0,body.position+Vector3.UP,body.position,0.35)
 			if foe.kind=="boss":
 				effects.danger.clear()
+				effects.shots.clear()
 			body.queue_free()
 			foes.erase(foe)
 			kills += 1
@@ -382,6 +430,8 @@ func _physics_process(dt):
 				Campaign.cast(effects.danger,stage,goal)
 				foe.cast = 2.9-stage*0.2
 		if foe.freeze>0:
+			continue
+		if special_attack(foe,goal,dt):
 			continue
 		if body.position.distance_to(goal)>0.92*body.scale.x:
 			turn(body,goal-body.position,dt)
