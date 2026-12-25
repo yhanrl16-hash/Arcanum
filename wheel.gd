@@ -8,6 +8,8 @@ var points = PackedVector2Array()
 var buttons = []
 var confirm = Button.new()
 var detail: Label
+var book
+var hero_level
 var selected = -1
 var elapsed = 0.0
 
@@ -31,9 +33,11 @@ func style(tint, active):
 	return box
 
 func setup(powers, level, speed, rate):
+	book = powers
+	hero_level = level
 	size = Vector2(540,960)
 	caption("N Í V E L   %d" % level,48,34,GOLD)
-	caption("Movimento %.1f u/s   •   %.2f disparos/s" % [speed,rate],103,19,Color.WHITE)
+	caption("Dano %d  •  %.2f m/s  •  %.2f tiros/s" % [powers.base(level),speed,rate],103,19,Color.WHITE)
 	caption("Escolha uma\nmagia",378,24,GOLD)
 	for i in 5:
 		points.append(CENTER + Vector2.UP.rotated(i*TAU/5)*190)
@@ -46,13 +50,14 @@ func setup(powers, level, speed, rate):
 		btn.add_theme_stylebox_override("normal",style(tint,false))
 		for state in ["pressed","hover","hover_pressed"]:
 			btn.add_theme_stylebox_override(state,style(tint,true))
+		btn.set_meta("school",index)
 		btn.toggle_mode = true
 		btn.size = Vector2(142,86)
 		btn.position = points[buttons.size()] - btn.size/2
 		btn.pressed.connect(select.bind(index,btn))
 		buttons.append(btn)
 		add_child(btn)
-	detail = caption("Toque em uma runa para ver o efeito",682,19,Color.WHITE)
+	detail = caption("Toque em uma runa para ver o efeito",642,16,Color.WHITE)
 	confirm.position = Vector2(70,767)
 	confirm.size = Vector2(400,78)
 	confirm.add_theme_font_size_override("font_size",21)
@@ -66,7 +71,7 @@ func select(index, btn):
 		other.set_pressed_no_signal(other==btn)
 	selected = index
 	var tint = Color(Powers.COLORS[index])
-	detail.text = Powers.INFO[index]
+	detail.text = book.describe(index,hero_level)
 	detail.add_theme_color_override("font_color",tint)
 	confirm.add_theme_stylebox_override("normal",style(tint,true))
 	confirm.disabled = false
@@ -92,3 +97,34 @@ func _draw():
 	for i in 30:
 		var ray = Vector2.UP.rotated(i*TAU/30+elapsed*0.13)
 		draw_line(CENTER+ray*98,CENTER+ray*(109 if i%5==0 else 102),GOLD,2,true)
+	for i in 5:
+		if i>=buttons.size():
+			draw_circle(points[i],18,Color("192443"))
+			draw_arc(points[i],18,0,TAU,30,Color(GOLD,0.6),2,true)
+			continue
+		var school = buttons[i].get_meta("school")
+		var tint = Color(Powers.COLORS[school])
+		var point = points[i]+Vector2.UP*65
+		if i==0:
+			point = points[i]+Vector2.DOWN*64
+		if selected==school:
+			draw_circle(point,18+pulse*3,Color(tint,0.35))
+		draw_circle(point,16,Color("0b162e"))
+		draw_arc(point,16,0,TAU,32,tint,1.5,true)
+		match school:
+			0:
+				draw_line(point+Vector2(-7,7),point+Vector2(7,-7),tint,2,true)
+				draw_polyline(PackedVector2Array([point+Vector2(-2,-7),point+Vector2(7,-7),point+Vector2(7,2)]),tint,2,true)
+			1:
+				for j in 6:
+					draw_line(point,point+Vector2.UP.rotated(TAU*j/6)*10,tint,2,true)
+			2:
+				draw_colored_polygon(PackedVector2Array([point+Vector2(0,-11),point+Vector2(7,4),point+Vector2(0,10),point+Vector2(-7,4)]),tint)
+			3:
+				draw_circle(point,9,tint)
+				draw_circle(point+Vector2(4,-3),8,Color("0b162e"))
+			4:
+				draw_polyline(PackedVector2Array([point+Vector2(5,-11),point+Vector2(-5,1),point+Vector2(5,-1),point+Vector2(-5,11)]),tint,2.5,true)
+			5:
+				for j in 3:
+					draw_arc(point+Vector2.UP.rotated(TAU*j/3)*6,3.8,0,TAU,16,tint,2,true)

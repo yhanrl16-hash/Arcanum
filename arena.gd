@@ -10,12 +10,19 @@ var velocity = Vector3.ZERO
 var facing = Vector3.FORWARD
 var step_phase = 0.0
 var rise_time = 0.0
+const Campaign = preload("res://campaign.gd")
+var stage = 0
+var scenery
+var received = 0
+var restored = 0
 var hero
+var model_time = 0.0
 var foes = []
 var arrows = []
 var health = 100
 var kills = 0
 var xp = 0
+var total_xp = 0
 var level = 1
 var delay = 0.0
 var spawn = 0.0
@@ -44,6 +51,7 @@ func pause_round():
 	if mode == "play":
 		stop("pause")
 		heading("Pausa")
+		stats()
 		card("Continuar","ffda83",resume)
 
 func _notification(what):
@@ -56,18 +64,20 @@ var drag = Vector2.ZERO
 var finger = -1
 
 func _ready():
-	Art.build(self)
-	hero = Art.actor(self,true)
+	build_stage()
+	hero = Art.actor(self,"hero")
+	effects.actors = foes
+	powers.struck.connect(effects.number)
 	add_child(ui)
 	ui.add_child(effects)
 	ui.add_child(status)
-	status.position = Vector2(0,24)
+	status.position = Vector2(0,9)
 	status.size = Vector2(540,80)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status.add_theme_font_size_override("font_size",20)
+	status.add_theme_font_size_override("font_size",17)
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_meter(life_bar,87,100,"45dbac")
-	add_meter(xp_bar,103,4,"f1be6c")
+	add_meter(life_bar,84,100,"45dbac")
+	add_meter(xp_bar,103,Campaign.threshold(level),"f1be6c")
 	ui.add_child(pause_button)
 	pause_button.text = "Pausa"
 	pause_button.position = Vector2(410,877)
@@ -85,8 +95,7 @@ func _ready():
 	menu.size.x = 480
 	menu.add_theme_constant_override("separation",14)
 	heading("A R C A N U M")
-	card("Santuário das Seis Runas\nToque para iniciar • Arraste para mover
-Solte para atacar\nDerrote 30 guardiões","ffda83",resume)
+	card("Cinco reinos  •  100 inimigos  •  v0.3.0\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
 	refresh()
 
 func heading(title):
@@ -99,7 +108,7 @@ func heading(title):
 func card(title,tint,action):
 	var button = Button.new()
 	button.text = title
-	button.custom_minimum_size = Vector2(480,96)
+	button.custom_minimum_size = Vector2(480,120)
 	button.add_theme_font_size_override("font_size",19)
 	button.add_theme_color_override("font_color",Color(tint))
 	var style = StyleBoxFlat.new()
@@ -141,13 +150,44 @@ func _unhandled_input(event):
 		drag = ((event.position-stick.position)/55).limit_length()
 		stick.queue_redraw()
 
+func build_stage():
+	if scenery:
+		remove_child(scenery)
+		scenery.queue_free()
+	scenery = Node3D.new()
+	add_child(scenery)
+	var camera = Art.build(scenery,stage)
+	camera.current = true
+	camera.size = 31.5
+
 func summon():
-	var body = Art.actor(self,false)
-	for i in 10:
-		body.position = Vector3(randf_range(-6,6),0,12*[-1,1].pick_random())
-		if body.position.distance_to(hero.position)>6:
-			break
-	foes.append({"body":body,"hp":22.0+level*3,"ice":0.0,"poison":0.0,"speed":0.0})
+	var index = kills - stage*Campaign.PER_STAGE + foes.size()+1
+	var foe = Campaign.enemy(stage,index)
+	var body = Art.actor(self,foe.kind,stage)
+	var side = -1 if hero.position.z>0 else 1
+	if abs(hero.position.z)<4:
+		side = [-1,1].pick_random()
+	body.position = Vector3(randf_range(-5.5,5.5),0,11*side)
+	foe.body = body
+	foes.append(foe)
+
+func take_damage(amount):
+	if immunity>0 or health<=0:
+		return
+	var actual = mini(health,amount)
+	health -= actual
+	received += actual
+	immunity = 0.7
+	effects.number(hero,actual,6)
+
+func resolve_zones(dt):
+	for zone in effects.danger.duplicate():
+		zone.time -= dt
+		if zone.time<=0:
+			if zone.point.distance_to(hero.position)<=zone.radius:
+				take_damage(14+stage*2)
+			effects.flash(2,zone.point,zone.point,0.3)
+			effects.danger.erase(zone)
 
 func shoot():
 	var target = null
@@ -175,16 +215,20 @@ func resolve_arrows(dt):
 				bolt.look_at(end)
 				bolt.position = bolt.position.move_toward(end,25*dt)
 				continue
-			health = mini(100,health+powers.hit(target,foes))
-			effects.impact(target.body,hero,powers.ranks,powers.chain_target)
+			var heal = mini(100-health,powers.hit(target,foes,level,health))
+			health += heal
+			restored += heal
+			if heal>0:
+				effects.number(hero,heal,7)
+			effects.impact(target.body,hero,powers.ranks,powers.links)
 		bolt.queue_free()
 		arrows.erase(arrow)
 
 func move_speed():
-	return 4.5 + 0.5*(level-1)
+	return 4.5 + 0.5*mini(level-1,7)+0.1*maxi(level-8,0)
 
 func attack_rate():
-	return 1.6 + 0.25*(level-1)
+	return 1.6 + 0.25*mini(level-1,7)+0.08*maxi(level-8,0)
 
 func turn(body, direction, dt):
 	if direction.length_squared()>0.0001:
@@ -202,22 +246,81 @@ func upgrade(index):
 
 func refresh():
 	life_bar.value = health
+	xp_bar.max_value = Campaign.threshold(level)
 	xp_bar.value = xp
-	status.text = "VIDA  %d/100     •     NÍVEL  %d     •     XP  %d/4\n%d / 30   GUARDIÕES" % [health,level,xp,kills]
+	var line = "%s   •   %d/20" % [Campaign.MAPS[stage],kills-stage*Campaign.PER_STAGE]
+	for foe in foes:
+		if foe.kind=="boss":
+			line = "%s   •   %d/%d PV" % [Campaign.LORDS[stage],foe.hp,foe.max_hp]
+	status.text = "%d/5   •   %s\nNv. %d   •   Vida %d/100   •   XP %d/%d\nFlecha %d   •   Causado %d   •   Recebido %d" % [stage+1,line,level,health,xp,Campaign.threshold(level),powers.base(level),powers.damage,received]
+
+func stats():
+	var summary = Label.new()
+	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	summary.add_theme_font_size_override("font_size",18)
+	summary.text = "Nv. %d   •   %d XP   •   %d eliminações\nDano causado %d   •   Recebido %d" % [level,total_xp,kills,powers.damage,received]
+	for i in 6:
+		var effect = "%d de dano" % powers.by_school[i]
+		if i==1:
+			effect = "%.1f s de lentidão" % (powers.ranks[1]*0.6)
+		elif i==3:
+			effect = "%d de cura" % restored
+		summary.text += "\n%s   •   Nv. %d   •   %s" % [Powers.NAMES[i],powers.ranks[i],effect]
+	var panel = StyleBoxFlat.new()
+	panel.bg_color = Color("0c162bf5")
+	panel.set_content_margin_all(10)
+	summary.add_theme_stylebox_override("normal",panel)
+	menu.add_child(summary)
+
+func next_stage():
+	stage += 1
+	build_stage()
+	hero.position = Vector3.ZERO
+	velocity = Vector3.ZERO
+	health = mini(100,health+25)
+	immunity = 0
+	hero.visible = true
+	spawn = 0.45
+	delay = 0
+	resume()
+	refresh()
+
+func collect_xp(dt):
+	for orb in effects.orbs.duplicate():
+		orb.age += dt
+		if orb.age<0.18:
+			orb.position.y += dt*3
+			continue
+		var target = hero.position+Vector3.UP
+		orb.position = orb.position.move_toward(target,dt*(16+orb.age*22))
+		if orb.position.distance_to(target)<0.25:
+			xp += orb.value
+			total_xp += orb.value
+			effects.rewards.append({"origin":target,"age":0.0,"value":orb.value})
+			effects.orbs.erase(orb)
 
 func check_round():
 	refresh()
-	if health <= 0 or kills >= 30:
+	var finished = kills>=Campaign.TOTAL and effects.orbs.is_empty()
+	if health<=0 or (finished and xp<Campaign.threshold(level)):
 		stop("end")
-		heading("Derrota" if health<=0 else "Santuário livre")
+		heading("Derrota" if health<=0 else "Cinco reinos livres")
+		stats()
 		card("Jogar novamente","ffda83",func(): get_tree().reload_current_scene())
-	elif xp >= 4:
-		xp -= 4
+	elif xp >= Campaign.threshold(level):
+		xp -= Campaign.threshold(level)
 		level += 1
+		Art.promote(hero,level)
 		stop("rise")
 		rise_time = 0.55
 		effects.flash(6,hero.position+Vector3.UP,hero.position,0.65)
 		refresh()
+
+	elif kills==(stage+1)*Campaign.PER_STAGE and effects.orbs.is_empty():
+		stop("cleared")
+		heading("Arena %d concluída" % (stage+1))
+		stats()
+		card("Avançar para %s\nRecupere até 25 de vida" % Campaign.MAPS[stage+1],Art.GEMS[stage+1],next_stage)
 
 func _physics_process(dt):
 	if mode == "rise":
@@ -237,15 +340,23 @@ func _physics_process(dt):
 	delay -= dt
 	spawn -= dt
 	immunity -= dt
-	if spawn <= 0 and kills+foes.size()<30:
+	collect_xp(dt)
+	resolve_zones(dt)
+	if health<=0:
+		check_round()
+		return
+	var remaining = (stage+1)*Campaign.PER_STAGE-kills-foes.size()
+	if spawn <= 0 and (remaining>1 or (remaining==1 and foes.is_empty())):
 		summon()
-		spawn = maxf(0.38,2.02-level*0.28)
+		spawn = maxf(0.52,1.82-level*0.16)
 	var moving = axis.length()>0.09
 	var desired = Vector3(axis.x,0,axis.y)*move_speed() if moving else Vector3.ZERO
 	velocity = velocity.move_toward(desired,move_speed()*dt*(7 if moving else 12))
 	hero.position = (hero.position+velocity*dt).clamp(Vector3(-6,0,-12),Vector3(6,0,12))
 	step_phase += velocity.length()*dt*2.2
-	hero.position.y = (1-cos(step_phase))*0.05*velocity.length()/move_speed()
+	model_time += dt
+	Art.walk(hero,step_phase,velocity.length()/move_speed())
+	hero.get_node("Rig").position.y += 0.026*sin(model_time*4)
 	if moving:
 		facing = desired
 	elif delay <= 0:
@@ -256,19 +367,32 @@ func _physics_process(dt):
 		powers.tick(foe,dt)
 		var body = foe.body
 		if foe.hp <= 0:
+			effects.flash(0,body.position+Vector3.UP,body.position,0.35)
+			if foe.kind=="boss":
+				effects.danger.clear()
 			body.queue_free()
 			foes.erase(foe)
 			kills += 1
-			xp += 1
+			effects.orbs.append({"position":body.position+Vector3.UP*0.6,"age":0.0,"value":Campaign.reward(foe.kind,stage)})
 			continue
 		var goal = Vector3(hero.position.x,0,hero.position.z)
-		if body.position.distance_to(goal)>0.85:
+		if foe.kind=="boss":
+			foe.cast -= dt
+			if foe.cast<=0:
+				Campaign.cast(effects.danger,stage,goal)
+				foe.cast = 2.9-stage*0.2
+		if foe.freeze>0:
+			continue
+		if body.position.distance_to(goal)>0.92*body.scale.x:
 			turn(body,goal-body.position,dt)
-			var pace = (1.5+level*0.29)*(0.35 if foe.ice>0 else 1.0)
+			var pace = foe.pace*(0.35 if foe.ice>0 else 1.0)
 			foe.speed = move_toward(foe.speed,pace,dt*16)
+			foe.phase += dt*foe.speed*3
+			Art.walk(body,foe.phase,1)
 			body.position = body.position.move_toward(goal,dt*foe.speed)
-		elif immunity<=0:
-			health = maxi(0,health-10)
-			immunity = 0.7
+		else:
+			take_damage(foe.attack)
+			if health<=0:
+				break
 	hero.visible = immunity<=0 or int(immunity*12)%2==0
 	check_round()

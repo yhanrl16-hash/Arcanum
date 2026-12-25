@@ -1,0 +1,40 @@
+extends RefCounted
+
+const MAPS = ["Bosque das Runas","Cidadela de Gelo","Forja de Cinzas","Jardim Tóxico","Trono do Eclipse"]
+const LORDS = ["Rei dos Espinhos","Sentinela Boreal","Titã de Magma","Rei dos Esporos","Monarca do Vazio"]
+const PER_STAGE = 20
+const TOTAL = PER_STAGE*5
+
+static func enemy(stage,number):
+	var kind = "scout"
+	if number==PER_STAGE:
+		kind = "boss"
+	elif number%5==0:
+		kind = "tank"
+	elif number%3==0:
+		kind = "runner"
+	var lv = stage*5+ceili(number/4.0)
+	var hp = roundi((22+lv*3)*{"scout":1.0,"runner":0.7,"tank":1.65,"boss":5.5}[kind])
+	return {"level":lv,"kind":kind,"hp":hp,"max_hp":hp,"speed":0.0,"phase":0.0,
+		"ice":0.0,"poison":0.0,"tick":0.0,"freeze":0.0,"cast":0.5,
+		"pace":(1.55+lv*0.105)*{"scout":1.0,"runner":1.43,"tank":0.69,"boss":0.63}[kind],
+		"attack":(14 if kind=="boss" else 7)+stage*2}
+
+static func cast(zones,stage,point):
+	point.y = 0
+	var centers = [point]
+	if stage in [1,4]:
+		centers.append(point+Vector3.RIGHT*3)
+		centers.append(point+Vector3.LEFT*3)
+	if stage in [2,4]:
+		centers.append(point+Vector3.FORWARD*3)
+		centers.append(point+Vector3.BACK*3)
+	for center in centers:
+		var seconds = 1.25-stage*0.09
+		zones.append({"point":center,"radius":3.1 if stage==3 else 2.2,"duration":seconds,"time":seconds})
+
+static func reward(kind,stage):
+	return {"scout":10,"runner":14,"tank":22,"boss":50}[kind]+2*stage
+
+static func threshold(level):
+	return 41+3*(level-1)

@@ -1,36 +1,40 @@
-# Arcanum · Santuário das Seis Runas
+# Arcanum 0.3.0 · Os cinco reinos
 
-Protótipo 0.2.0 para Godot 4.8, com uma arena 3D em formato vertical. Derrote 30 guardiões antes de perder os 100 pontos de vida.
+Abra o projeto no Godot 4.8 e execute a cena principal. Confira **v0.3.0** na tela inicial. Arraste o dedo ou o mouse para andar e solte para atirar. No computador, as setas também funcionam.
 
-## Como jogar
+## Campanha
 
-1. Extraia o ZIP da branch ou clone o projeto.
-2. No Godot 4.8, importe o arquivo `project.godot` e pressione F5.
-3. Toque no painel inicial. Arraste o dedo ou o mouse para andar e solte para disparar contra o alvo mais próximo. No computador também é possível usar as setas.
-4. A cada quatro eliminações, toque em uma das cinco runas do pentágono e confirme a escolha. Os efeitos se acumulam até o nível 5 por escola. A última escolha determina a cor das flechas.
-5. Use **Pausa** para interromper a partida. Ao vencer ou perder, escolha **Jogar novamente**.
+Cada uma das cinco arenas recebe 19 inimigos e um chefe. O último inimigo comum precisa cair antes de o chefe entrar. **Saia dos círculos vermelhos antes que se preencham.** A vitória em cada arena intermediária permite recuperar até 25 de vida ao avançar. Os níveis e runas permanecem entre arenas da mesma partida. Reiniciar a partida zera a progressão.
 
-| Escola | Efeito adicional por nível |
-|---|---|
-| Arquearia | 5 pontos de dano direto |
-| Gelo | 0,6 segundo de lentidão |
-| Fogo | 6 pontos de dano aos inimigos próximos ao impacto |
-| Magia sombria | 1 ponto de cura por acerto |
-| Relâmpago | 8 pontos de dano a um segundo alvo próximo |
-| Veneno | 4 pontos de dano por segundo durante 3 segundos. Novo acerto renova a duração |
+| Arena | Chefe | Ataque |
+|---|---|---|
+| Bosque das Runas | Rei dos Espinhos | Círculo na posição do herói |
+| Cidadela de Gelo | Sentinela Boreal | Três círculos em linha horizontal |
+| Forja de Cinzas | Titã de Magma | Três círculos em linha vertical |
+| Jardim Tóxico | Rei dos Esporos | Área ampliada |
+| Trono do Eclipse | Monarca do Vazio | Cinco áreas em cruz |
 
-## Validação
+## Experiência
 
-Execute `godot --headless -s test.gd` na raiz. Confira a mensagem PASS e a ausência de erros. O teste simula controles, pausa, combate, efeitos, evolução, fim de partida e reinício. No Godot 4.8, com a semente 1234, a simulação terminou com 30 eliminações, nível 8 e 100 de vida.
+Os cristais voam até o herói. A barra só aumenta na coleta. Batedores dão 10 XP, corredores 14, guardiões de escudo 22 e chefes 50 na primeira arena. Cada arena seguinte acrescenta 2 XP por inimigo. O primeiro nível exige 41 XP e o custo aumenta 3 por nível. O excedente permanece na barra. Coletar todos os 1.880 XP leva do nível 1 ao 25.
 
-## Escopo
+Cada nível soma 2 ao dano base de 12 da flecha e aumenta a velocidade e a cadência, com ganhos menores após o nível 8. O herói recebe novos adornos a cada cinco níveis.
 
-A cena arena.tscn usa arena.gd para a partida e a interface, art.gd para as formas 3D provisórias, powers.gd para as regras, effects.gd para os efeitos e wheel.gd para a seleção. O progresso dura uma partida. Não há dependências externas.
+## Pentágono de runas
 
-Pendências para a próxima entrega incluem revisar o enquadramento e o toque em aparelho físico, configurar a exportação Android e validar o APK. Fusões, equipamentos e progressão permanente ficam para versões futuras.
+Toque para comparar o efeito atual ao próximo e confirme sua escolha. O pentágono oferece até cinco opções, retirando as escolas no máximo. A escolha modifica todas as flechas seguintes.
 
-## Evolução na arena
+| Escola | Benefício por grau | Bônus no grau 5 |
+|---|---|---|
+| Arquearia | +5 de dano direto | Dobra o dano direto a cada quarto acerto |
+| Gelo | +0,6 s de lentidão de 65% | Congela inimigos comuns por 0,5 s |
+| Fogo | +6 de dano em vizinhos a até 2,8 m | Atinge também o alvo principal |
+| Magia sombria | +1 de vida por acerto | Dobra a cura abaixo de 40 de vida |
+| Relâmpago | +8 de dano no vizinho mais próximo até 5 m | Atinge até três vizinhos |
+| Veneno | +4 de dano por segundo durante 3 s | Dura 5 s. Cada acerto renova o tempo |
 
-O personagem começa com velocidade de 4,5 unidades por segundo e 1,6 disparo por segundo. Cada nível acrescenta 0,5 à velocidade e 0,25 à cadência. No nível 8, chega a 8 unidades por segundo e 3,35 disparos por segundo. A aceleração, a frenagem e a rotação suavizam as mudanças de direção. Os primeiros guardiões aparecem com mais intervalo.
+O painel mostra nível, vida, XP, dano direto e totais de dano. A pausa exibe o detalhamento. Arquearia inclui as flechas básicas. O total registra apenas a vida efetivamente retirada, sem o excesso do golpe final. A cura não reduz o total de dano recebido.
 
-Um anel dourado marca a subida de nível. A luta congela durante a animação e a escolha. Quando as seis escolas estão disponíveis, a escola que ficou de fora volta na próxima seleção. Magias no nível máximo saem do sorteio. Cada acerto combina os efeitos das escolas aprendidas, com faíscas, cristais, ondas de fogo, orbes de cura, raios e bolhas tóxicas.
+## Testes
+
+Execute `godot --headless -s test.gd` na raiz e confira a mensagem PASS e a ausência de erros. A simulação inclui cinco arenas, 24 evoluções, coleta e excedente de XP, efeitos máximos, pausa, dano, reinício e derrota. Confira o enquadramento e os controles também em aparelho físico.
