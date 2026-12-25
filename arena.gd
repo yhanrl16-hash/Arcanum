@@ -1,5 +1,6 @@
 extends Node3D
 
+const Map = preload("res://biome.gd")
 const Art = preload("res://art.gd")
 const Powers = preload("res://powers.gd")
 var powers = Powers.new()
@@ -70,6 +71,11 @@ func _ready():
 	powers.struck.connect(effects.number)
 	add_child(ui)
 	ui.add_child(effects)
+	var shade = ColorRect.new()
+	shade.size = Vector2(540,119)
+	shade.color = Color("060b1bbf")
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(shade)
 	ui.add_child(status)
 	status.position = Vector2(0,9)
 	status.size = Vector2(540,80)
@@ -95,12 +101,14 @@ func _ready():
 	menu.size.x = 480
 	menu.add_theme_constant_override("separation",14)
 	heading("A R C A N U M")
-	card("Cinco reinos  •  100 inimigos  •  v0.4.0\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
+	card("Cinco reinos  •  100 inimigos  •  v0.5.0\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
 	refresh()
 
 func heading(title):
 	var label = Label.new()
 	label.text = title
+	label.add_theme_constant_override("outline_size",6)
+	label.add_theme_color_override("font_outline_color",Color("081022"))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size",30)
 	menu.add_child(label)
@@ -158,7 +166,8 @@ func build_stage():
 	add_child(scenery)
 	var camera = Art.build(scenery,stage)
 	camera.current = true
-	camera.size = 31.5
+	if hero:
+		hero.scale = Vector3.ONE*Map.scale_for(stage,"hero")
 	effects.region = stage
 	effects.shots.clear()
 
@@ -169,17 +178,17 @@ func summon():
 	var side = -1 if hero.position.z>0 else 1
 	if abs(hero.position.z)<4:
 		side = [-1,1].pick_random()
-	body.position = Vector3(randf_range(-5.5,5.5),0,11*side)
+	body.position = Map.spawn_at(stage,side,randf_range(-1,1))
 	foe.body = body
 	foes.append(foe)
 
 func move_shots(dt):
 	for shot in effects.shots.duplicate():
 		shot.pos += shot.dir*dt*8.0
-		if shot.pos.distance_to(hero.position)<0.67:
+		if shot.pos.distance_to(hero.position)<0.6*hero.scale.x:
 			take_damage(shot.damage)
 			effects.shots.erase(shot)
-		elif absf(shot.pos.x)>7 or absf(shot.pos.z)>13:
+		elif shot.pos.distance_to(Map.limit(stage,shot.pos))>0.7:
 			effects.shots.erase(shot)
 
 # Lock the destination before warning the player. No homing after the warning.
@@ -192,7 +201,7 @@ func special_attack(foe,goal,dt):
 	if foe.dash:
 		var speed = 12.0 if foe.ice<=0 else 6.0
 		body.position = body.position.move_toward(foe.aim,speed*dt)
-		if body.position.distance_to(goal)<1.0:
+		if body.position.distance_to(goal)<0.53*(body.scale.x+hero.scale.x):
 			take_damage(foe.attack+4)
 		if body.position.is_equal_approx(foe.aim):
 			foe.dash = false
@@ -247,7 +256,7 @@ func shoot():
 		return
 	if best > 0.01:
 		facing = target.body.position - hero.position
-	var bolt = Art.piece(self,hero.position+Vector3.UP,Vector3(0.15,0.15,0.86),color)
+	var bolt = Art.piece(self,hero.position+Vector3.UP*hero.scale.x,Vector3(0.13,0.13,0.74),color)
 	arrows.append({"body":bolt,"target":target})
 	delay = 1.0/attack_rate()
 
@@ -256,7 +265,7 @@ func resolve_arrows(dt):
 		var target = arrow.target
 		var bolt = arrow.body
 		if target.hp > 0:
-			var end = target.body.position+Vector3.UP
+			var end = target.body.position+Vector3.UP*target.body.scale.x
 			if bolt.position.distance_to(end)>0.4:
 				bolt.look_at(end)
 				bolt.position = bolt.position.move_toward(end,25*dt)
@@ -399,7 +408,7 @@ func _physics_process(dt):
 	var moving = axis.length()>0.09
 	var desired = Vector3(axis.x,0,axis.y)*move_speed() if moving else Vector3.ZERO
 	velocity = velocity.move_toward(desired,move_speed()*dt*(7 if moving else 12))
-	hero.position = (hero.position+velocity*dt).clamp(Vector3(-6,0,-12),Vector3(6,0,12))
+	hero.position = Map.limit(stage,hero.position+velocity*dt)
 	step_phase += velocity.length()*dt*2.2
 	model_time += dt
 	Art.walk(hero,step_phase,velocity.length()/move_speed())
@@ -433,7 +442,7 @@ func _physics_process(dt):
 			continue
 		if special_attack(foe,goal,dt):
 			continue
-		if body.position.distance_to(goal)>0.92*body.scale.x:
+		if body.position.distance_to(goal)>0.52*(body.scale.x+hero.scale.x):
 			turn(body,goal-body.position,dt)
 			var pace = foe.pace*(0.35 if foe.ice>0 else 1.0)
 			foe.speed = move_toward(foe.speed,pace,dt*16)

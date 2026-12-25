@@ -1,5 +1,7 @@
 extends RefCounted
 
+const Map = preload("res://biome.gd")
+
 static func piece(parent, pos, dimensions, tint, top=-1.0):
 	var part = MeshInstance3D.new()
 	if top < 0:
@@ -25,26 +27,15 @@ static func build(root,stage):
 	var camera = Camera3D.new()
 	root.add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 28
-	camera.position = Vector3(0,24,14)
+	camera.name = "View"
+	camera.size = Map.HEIGHT
+	camera.position = Map.EYE
 	camera.look_at(Vector3.ZERO)
 	var sun = DirectionalLight3D.new()
 	root.add_child(sun)
 	sun.rotation_degrees = Vector3(-55,-30,0)
-	sun.shadow_enabled = true
-	preload("res://ground.gd").build(root,stage)
-	preload("res://biome.gd").new().build(root,stage)
-	for side in [-1,1]:
-		piece(root,Vector3(side*6.91,0,0),Vector3(0.06,0.12,26),GEMS[stage])
-		piece(root,Vector3(0,0,side*13),Vector3(14,0.12,0.08),GEMS[stage])
-	for i in 24:
-		var angle = TAU*i/24
-		piece(root,Vector3(sin(angle)*3,0,cos(angle)*3),Vector3(0.06,0.02,0.44),Color(GEMS[stage]).darkened(0.5)).rotation.y = angle+PI/2
-
-	for j in 6:
-		var angle = TAU*j/6
-		var stone = piece(root,Vector3(sin(angle)*3,0.025,cos(angle)*3),Vector3(0.36,0.024,0.36),GEMS[stage])
-		stone.rotation.y = angle+PI/4
+	sun.shadow_enabled = false
+	preload("res://ground.gd").build(camera,stage)
 	return camera
 
 const GEMS = ["67ebce","a3eaff","ff884b","bcee62","d398ff"]
@@ -57,7 +48,23 @@ static func actor(root,kind,stage=0):
 	var metal = "ffc862" if hero or boss else "bfc2db"
 	var cloth = {"hero":"1bd9bd","scout":"ff6368","tank":"9259c7","boss":"bd345a","runner":"f49044","archer":"28a3d8","charger":"e65626"}[kind]
 	var gem = GEMS[stage] if boss else "fff4c8"
-	piece(body,Vector3(0,0.02,0),Vector3(1.22,0.025,1.22),"0b1525",0.5)
+	var shadow = piece(body,Vector3(0,0.02,0),Vector3(1.52,0.025,1.38),"0b1024",0.5)
+	shadow.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shadow.material_override.albedo_color = Color("080e2399")
+	shadow.material_override.emission_enabled = false
+	shadow.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if hero:
+		var ring = MeshInstance3D.new()
+		ring.mesh = TorusMesh.new()
+		ring.mesh.inner_radius = 0.70
+		ring.mesh.outer_radius = 0.77
+		ring.mesh.rings = 32
+		ring.mesh.ring_segments = 6
+		ring.position.y = 0.06
+		ring.material_override = StandardMaterial3D.new()
+		ring.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ring.material_override.albedo_color = Color("75ffe1")
+		body.add_child(ring)
 	var rig = Node3D.new()
 	rig.name = "Rig"
 	body.add_child(rig)
@@ -99,7 +106,7 @@ static func actor(root,kind,stage=0):
 			for j in 5:
 				var p = Vector3(sin(j*TAU/5)*0.42,2.02,cos(j*TAU/5)*0.42)
 				piece(rig,p,Vector3(0.28,0.55,0.28),gem,0)
-	body.scale = Vector3.ONE*{"hero":1.12,"boss":1.65,"runner":0.77,"scout":0.92,"tank":1.18,"archer":0.97,"charger":1.05}[kind]
+	body.scale = Vector3.ONE*Map.scale_for(stage,kind)
 	return body
 
 static func walk(body,phase,stride):
