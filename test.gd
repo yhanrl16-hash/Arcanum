@@ -65,13 +65,33 @@ func run():
 	var last_rate = game.attack_rate()
 	for frame in 20000:
 		if terrain.size()==game.stage:
-			var tex = game.scenery.get_node("Ground").material_override.albedo_texture
-			assert(tex.get_width()==512 and tex.get_height()==960)
-			var border = game.scenery.get_node("Scenery").mesh
-			assert(border.get_surface_count()==1 and border.get_aabb().size.x>14)
+			var camera = game.scenery.get_node("View")
+			var painting = camera.get_node("Painting")
+			var tex = painting.material_override.albedo_texture
+			assert(tex.resource_path==game.Map.path(game.stage))
+			assert(tex.get_height()>1500 and tex.get_width()>900)
+			assert(painting.mesh.size.y>=camera.size-0.001)
+			assert(painting.mesh.size.x>=camera.size*540.0/960-0.001)
+			assert(is_equal_approx(painting.mesh.size.aspect(),tex.get_size().aspect()))
 			assert(game.effects.region==game.stage)
-			terrain.append(border.surface_get_array_len(0))
+			assert(game.hero.scale.x>game.Map.scale_for(game.stage,"runner"))
+			assert(game.hero.scale.x<game.Map.scale_for(game.stage,"boss"))
+			var width = 1.8*game.hero.scale.x*960/camera.size
+			assert(width>38 and width<46)
+			for side in [-1,1]:
+				for offset in [-1,0,1]:
+					var loc = game.Map.spawn_at(game.stage,side,offset)
+					assert(loc.distance_to(game.Map.limit(game.stage,loc))<0.001)
+					var screen = camera.unproject_position(loc)
+					assert(screen.distance_to(game.Map.to_pixels(loc))<0.1)
+					var edge = game.Map.limit(game.stage,Vector3(offset*30,0,side*30))
+					assert(game.Map.limit(game.stage,edge).distance_to(edge)<0.001)
+			print(tex.resource_path," bow width=",width)
+			terrain.append(tex.resource_path)
 		game._physics_process(1.0/60)
+		for foe in game.foes:
+			var pos = foe.body.position
+			assert(game.Map.limit(game.stage,pos).distance_to(pos)<0.001)
 		if frame%120==0 or (not game.effects.danger.is_empty() and warnings==0):
 			await process_frame
 			if not game.effects.danger.is_empty():

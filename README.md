@@ -1,6 +1,6 @@
-# Arcanum 0.4.0 · Os cinco reinos
+# Arcanum 0.5.0 · Os cinco reinos
 
-Abra o projeto no Godot 4.8 e execute a cena principal. Confira **v0.4.0** na tela inicial. Arraste o dedo ou o mouse para andar e solte para atirar. No computador, as setas também funcionam.
+Abra o projeto no Godot 4.8 e execute a cena principal. Confira **v0.5.0** na tela inicial. Arraste o dedo ou o mouse para andar e solte para atirar. No computador, as setas também funcionam.
 
 ## Campanha
 
@@ -16,7 +16,9 @@ Cada uma das cinco arenas recebe 19 inimigos e um chefe. O último inimigo comum
 
 ## Cenários e esquiva
 
-As bordas são decorativas. O bosque tem árvores, relva e vaga-lumes. Na cidadela, a neve cai sobre pinheiros e gelo rachado. Na forja há basalto, lava e brasas. O jardim tem árvores retorcidas, cogumelos e esporos. No trono, os cristais flutuam acima de colunas ao redor do mosaico. Cada piso tem uma insígnia central.
+As cinco ilustrações originais ficam em `maps/` como texturas WebP locais. O Godot carrega a arte do reino atual atrás dos modelos 3D. No primeiro uso, aguarde a importação das texturas antes de executar a cena. O enquadramento mantém a proporção da arte, com um pequeno corte lateral no bosque.
+
+Cada mapa possui limites próprios para o piso de combate. As árvores, pontes, paredes e escadarias são parte da ilustração. A escala do arqueiro e dos inimigos acompanha a arquitetura de cada arena. O aro turquesa identifica o jogador. Neve, vaga-lumes, brasas, esporos e estrelas continuam animados.
 
 **Arqueiros azuis** travam a mira e lançam um projétil em linha reta. **Inimigos com presas** avançam até o ponto marcado. Desloque-se para o lado durante o aviso de 0,88 s para escapar. Os ataques dos dois inimigos mantêm a direção indicada.
 
@@ -45,4 +47,4 @@ O painel mostra nível, vida, XP, dano direto e totais de dano. A pausa exibe o 
 
 ## Testes
 
-Execute `godot --headless -s test.gd` na raiz e confira a mensagem PASS e a ausência de erros. A simulação inclui cinco arenas, 12 evoluções, coleta e excedente de XP, efeitos máximos, pausa, dano, reinício e derrota. Confira o enquadramento e os controles também em aparelho físico.
+Execute `godot --headless -s test.gd` na raiz e confira a mensagem PASS e a ausência de erros. A simulação verifica a textura, a proporção e os limites das cinco arenas, além de 12 evoluções, coleta e excedente de XP, efeitos máximos, pausa, dano, reinício e derrota. Confira o enquadramento e os controles também em aparelho físico.

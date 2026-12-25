@@ -21,13 +21,13 @@ func flash(kind, origin, destination, duration):
 	queue_redraw()
 
 func impact(enemy, hero, ranks, links):
-	var point = enemy.position+Vector3.UP
+	var point = enemy.position+Vector3.UP*enemy.scale.x
 	for i in 6:
 		if ranks[i]==0 and i!=0:
 			continue
 		var dest = point
 		if i==3:
-			dest = hero.position+Vector3.UP
+			dest = hero.position+Vector3.UP*hero.scale.x
 		if i==4:
 			for link in links:
 				flash(4,point,link+Vector3.UP,0.22)
@@ -70,7 +70,7 @@ func _draw():
 					var base = p+v*(12+18*t)
 					draw_colored_polygon(PackedVector2Array([base-v*7,base+v.orthogonal()*5,base+v*18,base-v.orthogonal()*5]),c)
 			2:
-				draw_arc(p,85*sqrt(t),0,TAU,48,c,7-6*t,true)
+				draw_arc(p,(2.8*get_viewport_rect().size.y/get_viewport().get_camera_3d().size)*sqrt(t),0,TAU,48,c,7-6*t,true)
 				for j in 12:
 					var v = Vector2.RIGHT.rotated(j*TAU/12)
 					draw_circle(p+v*70*t+Vector2.UP*t*20,8-6*t,c)
@@ -100,7 +100,7 @@ func _draw():
 	draw_combat()
 
 func number(body,value,kind,critical=false):
-	var pos = get_viewport().get_camera_3d().unproject_position(body.position+Vector3.UP*1.4)
+	var pos = get_viewport().get_camera_3d().unproject_position(body.position+Vector3.UP*1.4*body.scale.x)
 	var tint = Color(Powers.COLORS[kind]) if kind<6 else Color("ff625b" if kind==6 else "55ffc7")
 	var prefix = "-" if kind==6 else ("+" if kind==7 else "")
 	var message = prefix+str(value)+("!" if critical else "")
@@ -120,14 +120,14 @@ func draw_combat():
 	for zone in danger:
 		var pos = camera.unproject_position(zone.point)
 		var radius = zone.radius*get_viewport_rect().size.y/camera.size
-		draw_set_transform(pos,0,Vector2(1,0.864))
+		draw_set_transform(pos,0,Vector2(1,absf(camera.global_basis.y.z)))
 		draw_circle(Vector2.ZERO,radius,Color("ff354532"))
 		draw_arc(Vector2.ZERO,radius,0,TAU,48,Color("ff705d"),3,true)
 		draw_circle(Vector2.ZERO,radius*clampf(1-zone.time/zone.duration,0,1),Color("ff554468"))
 		draw_set_transform(Vector2.ZERO)
 	for foe in actors:
 		var boss = foe.kind=="boss"
-		var pos = camera.unproject_position(foe.body.position)-Vector2(20,73 if boss else 45)
+		var pos = camera.unproject_position(foe.body.position)-Vector2(20,(48 if boss else 43)*foe.body.scale.x+7)
 		pos.y = maxf(119,pos.y)
 		var tint = Color("ff8c68" if boss else "ffc58b")
 		var state = ""
