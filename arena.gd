@@ -4,6 +4,7 @@ const Map = preload("res://biome.gd")
 const Art = preload("res://art.gd")
 const Powers = preload("res://powers.gd")
 var powers = Powers.new()
+var spells = powers.spells
 var effects = preload("res://effects.gd").new()
 var Wheel = preload("res://wheel.gd")
 var wheel
@@ -68,6 +69,7 @@ func _ready():
 	build_stage()
 	hero = Art.actor(self,"hero")
 	effects.actors = foes
+	effects.arena = self
 	powers.struck.connect(effects.number)
 	add_child(ui)
 	ui.add_child(effects)
@@ -101,7 +103,7 @@ func _ready():
 	menu.size.x = 480
 	menu.add_theme_constant_override("separation",14)
 	heading("A R C A N U M")
-	card("Cinco reinos  •  100 inimigos  •  v0.5.0\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
+	card("Cinco reinos  •  100 inimigos  •  v0.6.0\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
 	refresh()
 
 func heading(title):
@@ -229,10 +231,13 @@ func special_attack(foe,goal,dt):
 func take_damage(amount):
 	if immunity>0 or health<=0:
 		return
+	amount = spells.defend(self,amount)
+	immunity = 0.7
+	if amount<=0:
+		return
 	var actual = mini(health,amount)
 	health -= actual
 	received += actual
-	immunity = 0.7
 	effects.number(hero,actual,6)
 
 func resolve_zones(dt):
@@ -244,38 +249,77 @@ func resolve_zones(dt):
 			effects.flash(2,zone.point,zone.point,0.3)
 			effects.danger.erase(zone)
 
-func shoot():
-	var target = null
-	var best = INF
-	for foe in foes:
-		var distance = hero.position.distance_to(foe.body.position)
-		if distance < best:
-			best = distance
-			target = foe
-	if target == null:
+func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO):
+	var bolt = Art.piece(self,origin+Vector3.UP*hero.scale.x,Vector3(0.14,0.14,0.65),Powers.COLORS[school] if school else color)
+	arrows.append({"body":bolt,"target":target,"value":value,"school":school,"elemental":elemental,
+		"dir":direction,"bounce":spells.learned.has(10),"life":2.0})
+
+func shoot(repeated=false):
+	var pool = spells.targets(self,hero.position)
+	if pool.is_empty():
 		return
-	if best > 0.01:
-		facing = target.body.position - hero.position
-	var bolt = Art.piece(self,hero.position+Vector3.UP*hero.scale.x,Vector3(0.13,0.13,0.74),color)
-	arrows.append({"body":bolt,"target":target})
+	var target = pool[0]
+	var p = hero.position
+	facing = p.direction_to(target.body.position)
+	if repeated:
+		launch(p,target,roundi(powers.base(level)*0.7))
+		return
+	launch(p,target,0)
+	var value = powers.base(level)
+	if spells.learned.has(6):
+		launch(p+facing.cross(Vector3.UP)*0.4,target,roundi(value*0.55))
+	if spells.learned.has(7):
+		spells.repeat_in = 0.16
+	if spells.learned.has(8):
+		for side in [-1,1]:
+			launch(p,null,roundi(value*0.65),0,false,facing.rotated(Vector3.UP,side*PI/6))
+	if spells.learned.has(10):
+		launch(p,null,roundi(value*0.65),0,false,Vector3.LEFT if p.x<0 else Vector3.RIGHT)
 	delay = 1.0/attack_rate()
 
 func resolve_arrows(dt):
 	for arrow in arrows.duplicate():
 		var target = arrow.target
 		var bolt = arrow.body
-		if target.hp > 0:
+		arrow.life -= dt
+		if arrow.dir!=Vector3.ZERO and arrow.life>0:
+			var point = bolt.position*Vector3(1,0,1)+arrow.dir*dt*22
+			var edge = Map.limit(stage,point)
+			bolt.position = edge+Vector3.UP*hero.scale.x
+			bolt.look_at(bolt.position+arrow.dir)
+			var near = spells.targets(self,edge,0.72)
+			if near.size():
+				target = near[0]
+			elif point.is_equal_approx(edge):
+				continue
+			elif arrow.bounce:
+				arrow.bounce = false
+				arrow.dir = arrow.dir.bounce((point-edge).normalized())
+				continue
+		if target!=null and target.hp>0 and arrow.life>0:
 			var end = target.body.position+Vector3.UP*target.body.scale.x
-			if bolt.position.distance_to(end)>0.4:
+			if arrow.dir==Vector3.ZERO and bolt.position.distance_to(end)>0.4:
 				bolt.look_at(end)
 				bolt.position = bolt.position.move_toward(end,25*dt)
 				continue
-			var heal = mini(100-health,powers.hit(target,foes,level,health))
-			health += heal
-			restored += heal
-			if heal>0:
-				effects.number(hero,heal,7)
-			effects.impact(target.body,hero,powers.ranks,powers.links)
+			if arrow.value:
+				if arrow.school and arrow.elemental:
+					spells.strike(self,target,arrow.school,arrow.value)
+				else:
+					powers.deal(target,arrow.value,arrow.school)
+					effects.flash(arrow.school,end,hero.position,0.25)
+			else:
+				var heal = mini(100-health,powers.hit(target,foes,level,health))
+				health += heal
+				restored += heal
+				if heal>0:
+					effects.number(hero,heal,7)
+				effects.impact(target.body,hero,powers.ranks,powers.links)
+				if spells.learned.has(9):
+					for other in spells.targets(self,target.body.position):
+						if other!=target:
+							launch(target.body.position,other,roundi(powers.base(level)*0.75))
+							break
 		bolt.queue_free()
 		arrows.erase(arrow)
 
@@ -283,7 +327,7 @@ func move_speed():
 	return 4.5 + 0.5*mini(level-1,7)+0.1*maxi(level-8,0)
 
 func attack_rate():
-	return 1.6 + 0.25*mini(level-1,7)+0.08*maxi(level-8,0)
+	return (1.6 + 0.25*mini(level-1,7)+0.08*maxi(level-8,0))*(1.25 if spells.learned.has(11) else 1.0)
 
 func turn(body, direction, dt):
 	if direction.length_squared()>0.0001:
@@ -295,8 +339,12 @@ func upgrade(index):
 	wheel.hide()
 	wheel.queue_free()
 	wheel = null
-	powers.ranks[index] += 1
-	color = Powers.COLORS[index]
+	if index<6:
+		powers.ranks[index] += 1
+		color = Powers.COLORS[index]
+	else:
+		spells.learn(index)
+		color = Powers.COLORS[spells.card(index)[1]]
 	resume()
 
 func refresh():
@@ -316,10 +364,10 @@ func stats():
 	summary.text = "Nv. %d   •   %d XP   •   %d eliminações\nDano causado %d   •   Recebido %d" % [level,total_xp,kills,powers.damage,received]
 	for i in 6:
 		var effect = "%d de dano" % powers.by_school[i]
-		if i==1:
+		if i==1 and powers.by_school[i]==0:
 			effect = "%.1f s de lentidão" % (powers.ranks[1]*0.6)
 		elif i==3:
-			effect = "%d de cura" % restored
+			effect += " • %d de cura" % restored
 		summary.text += "\n%s   •   Grau %d   •   %s" % [Powers.NAMES[i],powers.ranks[i],effect]
 	var panel = StyleBoxFlat.new()
 	panel.bg_color = Color("0c162bf5")
@@ -329,6 +377,11 @@ func stats():
 
 func next_stage():
 	stage += 1
+	spells.reset_stage()
+	powers.multiplier = 1
+	for arrow in arrows:
+		arrow.body.queue_free()
+	arrows.clear()
 	build_stage()
 	hero.position = Vector3.ZERO
 	velocity = Vector3.ZERO
@@ -418,6 +471,7 @@ func _physics_process(dt):
 	elif delay <= 0:
 		shoot()
 	turn(hero,facing,dt)
+	spells.advance(self,dt)
 	resolve_arrows(dt)
 	for foe in foes.duplicate():
 		powers.tick(foe,dt)
@@ -438,7 +492,7 @@ func _physics_process(dt):
 			if foe.cast<=0:
 				Campaign.cast(effects.danger,stage,goal)
 				foe.cast = 2.9-stage*0.2
-		if foe.freeze>0:
+		if foe.freeze>0 or foe.get("sheep",0)>0:
 			continue
 		if special_attack(foe,goal,dt):
 			continue
