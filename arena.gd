@@ -3,6 +3,13 @@ extends Node3D
 const Art = preload("res://art.gd")
 const Powers = preload("res://powers.gd")
 var powers = Powers.new()
+var effects = preload("res://effects.gd").new()
+var Wheel = preload("res://wheel.gd")
+var wheel
+var velocity = Vector3.ZERO
+var facing = Vector3.FORWARD
+var step_phase = 0.0
+var rise_time = 0.0
 var hero
 var foes = []
 var arrows = []
@@ -52,6 +59,7 @@ func _ready():
 	Art.build(self)
 	hero = Art.actor(self,true)
 	add_child(ui)
+	ui.add_child(effects)
 	ui.add_child(status)
 	status.position = Vector2(0,24)
 	status.size = Vector2(540,80)
@@ -139,7 +147,7 @@ func summon():
 		body.position = Vector3(randf_range(-6,6),0,12*[-1,1].pick_random())
 		if body.position.distance_to(hero.position)>6:
 			break
-	foes.append({"body":body,"hp":22.0+level*3,"ice":0.0,"poison":0.0})
+	foes.append({"body":body,"hp":22.0+level*3,"ice":0.0,"poison":0.0,"speed":0.0})
 
 func shoot():
 	var target = null
@@ -152,10 +160,10 @@ func shoot():
 	if target == null:
 		return
 	if best > 0.01:
-		hero.look_at(target.body.position)
+		facing = target.body.position - hero.position
 	var bolt = Art.piece(self,hero.position+Vector3.UP,Vector3(0.15,0.15,0.86),color)
 	arrows.append({"body":bolt,"target":target})
-	delay = 0.4
+	delay = 1.0/attack_rate()
 
 func resolve_arrows(dt):
 	for arrow in arrows.duplicate():
@@ -168,10 +176,26 @@ func resolve_arrows(dt):
 				bolt.position = bolt.position.move_toward(end,25*dt)
 				continue
 			health = mini(100,health+powers.hit(target,foes))
+			effects.impact(target.body,hero,powers.ranks,powers.chain_target)
 		bolt.queue_free()
 		arrows.erase(arrow)
 
+func move_speed():
+	return 4.5 + 0.5*(level-1)
+
+func attack_rate():
+	return 1.6 + 0.25*(level-1)
+
+func turn(body, direction, dt):
+	if direction.length_squared()>0.0001:
+		body.rotation.y = lerp_angle(body.rotation.y,atan2(-direction.x,-direction.z),1-exp(-14*dt))
+
 func upgrade(index):
+	if mode != "choice":
+		return
+	wheel.hide()
+	wheel.queue_free()
+	wheel = null
 	powers.ranks[index] += 1
 	color = Powers.COLORS[index]
 	resume()
@@ -190,31 +214,43 @@ func check_round():
 	elif xp >= 4:
 		xp -= 4
 		level += 1
-		stop("choice")
+		stop("rise")
+		rise_time = 0.55
+		effects.flash(6,hero.position+Vector3.UP,hero.position,0.65)
 		refresh()
-		heading("Escolha uma runa")
-		for i in powers.options():
-			card("%s   •   Nv. %d\n%s" % [Powers.NAMES[i],powers.ranks[i]+1,Powers.INFO[i]],Powers.COLORS[i],upgrade.bind(i))
 
 func _physics_process(dt):
+	if mode == "rise":
+		effects.advance(dt)
+		rise_time -= dt
+		if rise_time <= 0:
+			stop("choice")
+			wheel = Wheel.new()
+			wheel.setup(powers, level, move_speed(), attack_rate())
+			wheel.chosen.connect(upgrade)
+			ui.add_child(wheel)
+		return
 	if mode != "play":
 		return
+	effects.advance(dt)
 	var axis = drag if finger != -1 else Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	delay -= dt
 	spawn -= dt
 	immunity -= dt
 	if spawn <= 0 and kills+foes.size()<30:
 		summon()
-		spawn = maxf(0.42,1.36-level*0.15)
-	if axis.length()>0.09:
-		var direction = Vector3(axis.x,0,axis.y)
-		hero.look_at(hero.position+direction)
-		hero.position = (hero.position+direction*dt*7).clamp(Vector3(-6,0,-12),Vector3(6,0,12))
-		hero.position.y = abs(sin(Time.get_ticks_msec()*0.012))*0.13
-	else:
-		hero.position.y = 0
-		if delay <= 0:
-			shoot()
+		spawn = maxf(0.38,2.02-level*0.28)
+	var moving = axis.length()>0.09
+	var desired = Vector3(axis.x,0,axis.y)*move_speed() if moving else Vector3.ZERO
+	velocity = velocity.move_toward(desired,move_speed()*dt*(7 if moving else 12))
+	hero.position = (hero.position+velocity*dt).clamp(Vector3(-6,0,-12),Vector3(6,0,12))
+	step_phase += velocity.length()*dt*2.2
+	hero.position.y = (1-cos(step_phase))*0.05*velocity.length()/move_speed()
+	if moving:
+		facing = desired
+	elif delay <= 0:
+		shoot()
+	turn(hero,facing,dt)
 	resolve_arrows(dt)
 	for foe in foes.duplicate():
 		powers.tick(foe,dt)
@@ -227,8 +263,10 @@ func _physics_process(dt):
 			continue
 		var goal = Vector3(hero.position.x,0,hero.position.z)
 		if body.position.distance_to(goal)>0.85:
-			body.look_at(goal)
-			body.position = body.position.move_toward(goal,dt*(1.95+level*0.24)*(0.35 if foe.ice>0 else 1.0))
+			turn(body,goal-body.position,dt)
+			var pace = (1.5+level*0.29)*(0.35 if foe.ice>0 else 1.0)
+			foe.speed = move_toward(foe.speed,pace,dt*16)
+			body.position = body.position.move_toward(goal,dt*foe.speed)
 		elif immunity<=0:
 			health = maxi(0,health-10)
 			immunity = 0.7
