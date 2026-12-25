@@ -31,21 +31,7 @@ func style(tint,active):
 	return box
 
 func icon(id):
-	var crop = AtlasTexture.new()
-	crop.atlas = sheet
-	# Boundaries measured on the artwork, including the taller final row.
-	var row = floori(id/7.0)
-	var col = id%7
-	var x = [0,93,183,275,366,457,549,640]
-	if row==0:
-		x = [0,103,193,278,366,457,549,640]
-	var y = [0,90,177,260,344,427,514,626]
-	var scale_px = sheet.get_size()/640.0
-	var origin = Vector2(x[col],y[row])*scale_px
-	var end = Vector2(x[col+1],y[row+1])*scale_px
-	crop.region = Rect2(origin,end-origin).grow(-4)
-	crop.filter_clip = true
-	return crop
+	return preload("res://skill_icons.gd").icon(sheet,id)
 
 func setup(book,level,speed,rate):
 	size = Vector2(540,960)
@@ -62,6 +48,15 @@ func setup(book,level,speed,rate):
 		var title = Powers.NAMES[id] if id<6 else card[0]
 		var description = book.describe(id,level).split("\n",true,1)[1] if id<6 else card[2]
 		var tag = "GRAU %d → %d" % [book.ranks[id],book.ranks[id]+1] if id<6 else ("RUNA  •  Colete o losango" if id>=35 else "NOVA HABILIDADE")
+		if id>=15 and book.spells.learned.has(id):
+			var rank = book.spells.learned[id]
+			tag = "APRIMORAR   •   GRAU %d → %d" % [rank,rank+1]
+			if id in range(30,35):
+				description = "+3 de barreira máxima e atual. " + book.spells.TRAITS[school]+"."
+			else:
+				description = "Redução da recarga base: %d%% → %d%%." % [(rank-1)*15,rank*15]
+				if id>=35:
+					description += " Colete a runa para ativar."
 		btn.position = Vector2(20,193+buttons.size()*190)
 		btn.size = Vector2(500,176)
 		btn.toggle_mode = true
@@ -79,7 +74,7 @@ func setup(book,level,speed,rate):
 		caption(btn,tag,Rect2(149,13,338,24),14,tint)
 		caption(btn,title,Rect2(149,37,338,34),22,Color.WHITE)
 		caption(btn,description,Rect2(149,73,336,98),16,Color("d5e2f4"))
-		btn.pressed.connect(select.bind(id,btn,title,tint))
+		btn.pressed.connect(select.bind(id,btn,title,tint,book.spells.learned.has(id) or (id<6 and book.ranks[id]>0)))
 		buttons.append(btn)
 		add_child(btn)
 	confirm.position = Vector2(32,800)
@@ -90,11 +85,11 @@ func setup(book,level,speed,rate):
 	confirm.pressed.connect(commit)
 	add_child(confirm)
 
-func select(id,btn,title,tint):
+func select(id,btn,title,tint,upgrade):
 	for other in buttons:
 		other.set_pressed_no_signal(other==btn)
 	selected = id
-	confirm.text = "Aprender " + title
+	confirm.text = ("Aprimorar " if upgrade else "Aprender ") + title
 	confirm.add_theme_stylebox_override("normal",style(tint,true))
 	confirm.disabled = false
 

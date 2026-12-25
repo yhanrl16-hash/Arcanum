@@ -48,8 +48,13 @@ func card(id):
 
 func learn(id):
 	if learned.has(id):
+		if id>=15 and learned[id]<3:
+			learned[id] += 1
+			if id in range(30,35):
+				capacity += 3
+				shield += 3
 		return
-	learned[id] = true
+	learned[id] = 1
 	timers[id] = 0.0
 	if id in range(30,35):
 		capacity += 10
@@ -68,11 +73,11 @@ func targets(a,origin,radius=INF):
 	pool.sort_custom(func(x,y): return x.body.position.distance_squared_to(origin)<y.body.position.distance_squared_to(origin))
 	return pool
 
-func strike(a,f,e,value):
+func strike(a,f,e,value,skill):
 	if f.hp<=0:
 		return
 	var p = f.body.position
-	a.effects.flash(e,p+Vector3.UP,a.hero.position+Vector3.UP,0.28)
+	a.effects.flash(e,p+Vector3.UP,a.hero.position+Vector3.UP,0.42,skill)
 	a.powers.deal(f,roundi(value*1.4) if e==2 else value,e)
 	match e:
 		1: f.ice = maxf(f.ice,1.6)
@@ -90,20 +95,23 @@ func strike(a,f,e,value):
 
 func defend(a,value):
 	if learned.has(14) and randf()<0.2:
-		a.effects.flash(0,a.hero.position,Vector3.ZERO,0.25)
+		a.effects.flash(0,a.hero.position,Vector3.ZERO,0.38,14)
 		return 0
 	var used = mini(floori(shield),value)
 	shield -= used
 	for id in learned:
 		if id>=30 and id<35:
 			for f in targets(a,a.hero.position,4):
-				strike(a,f,id%5+1,18)
+				strike(a,f,id%5+1,18,id)
 	return value-used
 
 func position_at(a,id):
 	var orbit = id<25
 	var angle = a.model_time*(3.4 if orbit else 1.4)+id*TAU/5
 	return a.hero.position+Vector3(cos(angle),0,sin(angle))*(2.2 if orbit else 1.35)
+
+func cooldown(id,seconds):
+	return seconds*(1.0-0.15*(learned[id]-1))
 
 func advance(a,dt):
 	var p = a.hero.position
@@ -124,25 +132,25 @@ func advance(a,dt):
 		if id>=35:
 			var at = Map.limit(a.stage,p+Vector3.RIGHT.rotated(Vector3.UP,randf()*TAU)*3.2)
 			runes.append({"id":id,"pos":at,"age":0.0})
-			timers[id] = 10
+			timers[id] = cooldown(id,10)
 		elif id>=20 and id<25:
 			var near = targets(a,position_at(a,id),1.1)
 			for f in near:
-				strike(a,f,e,14)
+				strike(a,f,e,14,id)
 			if near.size():
-				timers[id] = 0.42
+				timers[id] = cooldown(id,0.42)
 		else:
 			var origin = p if id<20 else position_at(a,id)
 			var pool = targets(a,origin)
 			if pool.size():
-				a.launch(origin,pool[0],16 if id<20 else 10,e)
-				timers[id] = 1.5 if id<20 else 1.1
+				a.launch(origin,pool[0],16 if id<20 else 10,e,true,Vector3.ZERO,id)
+				timers[id] = cooldown(id,1.5 if id<20 else 1.1)
 	for rune in runes.duplicate():
 		rune.age += dt
 		if rune.pos.distance_to(p)<1.0 and a.foes.size():
 			cast(a,rune.id)
 			runes.erase(rune)
-		elif rune.age>=9:
+		elif rune.age>=minf(9,cooldown(rune.id,10)-0.05):
 			runes.erase(rune)
 
 func cast(a,id):
@@ -152,13 +160,16 @@ func cast(a,id):
 		return
 	var e = CARDS[id][1]
 	var axis = p.direction_to(pool[0].body.position)
+	# One field per cast, regardless of the number of targets in range.
+	if id in [36,38,39,41,42,46]:
+		a.effects.flash(e,p+Vector3.UP,p+Vector3.UP+axis*26,0.85,id)
 	if id==42:
 		surge = 4
 		a.powers.multiplier = 2
 		return
 	if id in [45,47]:
 		for i in (4 if id==45 else 6):
-			a.launch(p+Vector3.RIGHT.rotated(Vector3.UP,i*1.3),pool[0 if id==45 else i%pool.size()],20 if id==45 else 16,e,false)
+			a.launch(p+Vector3.RIGHT.rotated(Vector3.UP,i*1.3),pool[0 if id==45 else i%pool.size()],20 if id==45 else 16,e,false,Vector3.ZERO,id)
 		return
 	for i in pool.size():
 		var f = pool[i]
@@ -186,4 +197,5 @@ func cast(a,id):
 		if id in [37,38,43] and f.kind!="boss":
 			f.freeze = maxf(f.freeze,{37:1.0,38:2.0,43:1.5}[id])
 		a.powers.deal(f,value,e)
-		a.effects.flash(e,f.body.position+Vector3.UP,p+Vector3.UP,0.4)
+		if id not in [36,38,39,41,46]:
+			a.effects.flash(e,f.body.position+Vector3.UP,p+Vector3.UP,0.62,id)
