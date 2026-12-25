@@ -13,6 +13,7 @@ func simulate(moving):
 	for trial in [30,41,75]:
 		seed(trial)
 		var a = preload("res://arena.tscn").instantiate()
+		a.flight_rng.seed = trial
 		root.add_child(a)
 		a.set_physics_process(false)
 		a.resume()
