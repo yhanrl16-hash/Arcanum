@@ -1,6 +1,7 @@
 extends Control
 
 const Powers = preload("res://powers.gd")
+var arena
 var region = 0
 var clock = 0.0
 var shots = []
@@ -97,6 +98,7 @@ func _draw():
 				for j in 18:
 					var v = Vector2.UP.rotated(j*TAU/18+t)
 					draw_line(p+v*(14+70*t),p+v*(25+70*t),c,3,true)
+	draw_spells()
 	draw_combat()
 
 func number(body,value,kind,critical=false):
@@ -134,7 +136,7 @@ func draw_combat():
 		if foe.ice>0:
 			tint = Color("82edff")
 			state = " *"
-		if foe.poison>0:
+		if foe.poison>0 or foe.get("toxin",0)>0 or foe.get("venom",0)>0:
 			state += " +"
 			tint = Color("abff72")
 		draw_rect(Rect2(pos,Vector2(40,5)),Color("071125"))
@@ -194,3 +196,44 @@ func draw_warnings(camera):
 		draw_circle(pos,10,Color("ff244777"))
 		draw_circle(pos,6,Color("ff3350"))
 		draw_circle(pos,3,Color("fff4da"))
+
+func draw_spells():
+	if not is_instance_valid(arena):
+		return
+	var s = arena.spells
+	var cam = get_viewport().get_camera_3d()
+	var center = cam.unproject_position(arena.hero.position+Vector3.UP*0.85)
+	if s.capacity:
+		draw_arc(center,29,-PI/2,TAU*s.shield/s.capacity-PI/2,48,Color("60edfa"),3,true)
+		ink(Vector2(15,146),"Barreira %d/%d" % [s.shield,s.capacity],Color("60edfa"),16)
+	if s.surge>0:
+		ink(Vector2(190,146),"Dano ×2  %.1f s" % s.surge,Color("ffeb78"),17)
+	for id in s.learned:
+		if id<20 or id>=30:
+			continue
+		var pt = cam.unproject_position(s.position_at(arena,id)+Vector3.UP)
+		var tint = Color(Powers.COLORS[id%5+1])
+		if id<25:
+			draw_arc(center,61,0,TAU,56,Color(tint,0.2),1,true)
+		else:
+			pt.y += 4*sin(clock*6)
+			for side in [-1,1]:
+				draw_circle(pt+Vector2(side*7,-4+sin(clock*15)*3),5,Color(tint,0.7))
+		draw_circle(pt,13,Color(tint,0.2))
+		draw_circle(pt,7,tint)
+		draw_circle(pt,3,Color.WHITE)
+	for rune in s.runes:
+		var pt = cam.unproject_position(rune.pos)
+		var info = s.card(rune.id)
+		var tint = Color(Powers.COLORS[info[1]])
+		draw_circle(pt,20,Color("08142dcf"))
+		draw_arc(pt,20,0,TAU*(1-rune.age/9),40,tint,2,true)
+		draw_polyline(PackedVector2Array([pt+Vector2.UP*13,pt+Vector2.RIGHT*9,pt+Vector2.DOWN*13,pt+Vector2.LEFT*9,pt+Vector2.UP*13]),tint,3,true)
+		ink(pt+Vector2(-48,36),info[0],tint,13)
+	for f in actors:
+		if f.get("sheep",0)>0:
+			var pt = cam.unproject_position(f.body.position)
+			for j in 6:
+				draw_circle(pt+Vector2.UP.rotated(j*TAU/6)*8,8,Color.WHITE)
+			draw_circle(pt+Vector2(11,3),8,Color("362a46"))
+			draw_circle(pt+Vector2(14,1),2,Color.WHITE)

@@ -4,6 +4,8 @@ signal chosen(index)
 const Powers = preload("res://powers.gd")
 const CENTER = Vector2(270,414)
 const GOLD = Color("ffda83")
+var tabs = []
+var category
 var points = PackedVector2Array()
 var buttons = []
 var confirm = Button.new()
@@ -38,44 +40,94 @@ func setup(powers, level, speed, rate):
 	size = Vector2(540,960)
 	caption("HERÓI   •   NV. %d" % level,48,34,GOLD)
 	caption("Dano %d  •  %.2f m/s  •  %.2f tiros/s" % [powers.base(level),speed,rate],103,19,Color.WHITE)
-	caption("Escolha uma\nmagia",378,24,GOLD)
+	category = caption("Escolas",396,20,GOLD)
 	for i in 5:
 		points.append(CENTER + Vector2.UP.rotated(i*TAU/5)*190)
-	for index in powers.options():
-		var btn = Button.new()
-		var tint = Color(Powers.COLORS[index])
-		btn.text = "%s\n%s\nGrau %d → %d" % [Powers.NAMES[index],Powers.ROLES[index],powers.ranks[index],powers.ranks[index]+1]
-		btn.add_theme_font_size_override("font_size",15)
-		btn.add_theme_color_override("font_color",tint)
-		btn.add_theme_stylebox_override("normal",style(tint,false))
-		for state in ["pressed","hover","hover_pressed"]:
-			btn.add_theme_stylebox_override(state,style(tint,true))
-		btn.set_meta("school",index)
-		btn.toggle_mode = true
-		btn.size = Vector2(142,86)
-		btn.position = points[buttons.size()] - btn.size/2
-		btn.pressed.connect(select.bind(index,btn))
-		buttons.append(btn)
-		add_child(btn)
 	detail = caption("Toque em uma runa para ver o efeito",642,16,Color.WHITE)
-	confirm.position = Vector2(70,767)
-	confirm.size = Vector2(400,78)
+	confirm.position = Vector2(70,755)
+	confirm.size = Vector2(400,72)
 	confirm.add_theme_font_size_override("font_size",21)
 	confirm.text = "Confirmar escolha"
 	confirm.disabled = true
 	confirm.pressed.connect(commit)
 	add_child(confirm)
 
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.position.x = 18
+	detail.size.x = 504
+	for i in 10:
+		var tab = Button.new()
+		tab.text = book.spells.PAGES[i]
+		tab.position = Vector2(8+i%5*105,846+floori(i/5.0)*54)
+		tab.size = Vector2(102,50)
+		tab.add_theme_font_size_override("font_size",14)
+		tab.pressed.connect(show_page.bind(i))
+		tabs.append(tab)
+		add_child(tab)
+	show_page(0)
+
+func show_page(page):
+	for i in tabs.size():
+		tabs[i].add_theme_stylebox_override("normal",style(GOLD if i==page else Color("55688b"),i==page))
+	for button in buttons:
+		remove_child(button)
+		button.queue_free()
+	buttons.clear()
+	selected = -1
+	confirm.disabled = true
+	confirm.text = "Confirmar escolha"
+	detail.text = "Escolha uma habilidade ou troque de categoria abaixo."
+	detail.add_theme_color_override("font_color",Color.WHITE)
+	var spells = book.spells
+	category.text = spells.PAGES[page]
+	var choices = range(spells.START[page],spells.START[page+1])
+	if page==2:
+		choices.push_front(0)
+	for index in choices:
+		var btn = Button.new()
+		var school = index if index<6 else spells.card(index)[1]
+		var tint = Color(Powers.COLORS[school])
+		if index>=6:
+			btn.disabled = spells.learned.has(index)
+			btn.text = spells.card(index)[0]+"\n"+("Aprendida" if btn.disabled else "Aprender")
+		else:
+			btn.disabled = book.ranks[index]>=5
+			if btn.disabled:
+				btn.text = Powers.NAMES[index]+"\nGrau máximo"
+			else:
+				btn.text = "%s\n%s\nGrau %d → %d" % [Powers.NAMES[index],Powers.ROLES[index],book.ranks[index],book.ranks[index]+1]
+		btn.add_theme_font_size_override("font_size",14)
+		btn.add_theme_color_override("font_color",tint)
+		btn.add_theme_stylebox_override("normal",style(tint,false))
+		for state in ["pressed","hover","hover_pressed"]:
+			btn.add_theme_stylebox_override(state,style(tint,true))
+		btn.set_meta("school",school)
+		btn.toggle_mode = true
+		btn.size = Vector2(142,86)
+		btn.position = points[buttons.size()] - btn.size/2
+		btn.pressed.connect(select.bind(index,btn))
+		buttons.append(btn)
+		add_child(btn)
+
 func select(index, btn):
 	for other in buttons:
 		other.set_pressed_no_signal(other==btn)
 	selected = index
-	var tint = Color(Powers.COLORS[index])
-	detail.text = book.describe(index,hero_level)
+	var tint = Color(Powers.COLORS[btn.get_meta("school")])
+	var title
+	if index<6:
+		title = Powers.NAMES[index]
+		detail.text = book.describe(index,hero_level)
+	else:
+		var card = book.spells.card(index)
+		title = card[0]
+		detail.text = title+"\n"+card[2]
+		if index>=35:
+			detail.text += "\nColete o losango na arena. Recarga de 10 s."
 	detail.add_theme_color_override("font_color",tint)
 	confirm.add_theme_stylebox_override("normal",style(tint,true))
 	confirm.disabled = false
-	confirm.text = "Escolher " + Powers.NAMES[index]
+	confirm.text = "Escolher " + title
 
 func commit():
 	if selected >= 0 and not confirm.disabled:
@@ -107,7 +159,7 @@ func _draw():
 		var point = points[i]+Vector2.UP*65
 		if i==0:
 			point = points[i]+Vector2.DOWN*64
-		if selected==school:
+		if buttons[i].button_pressed:
 			draw_circle(point,18+pulse*3,Color(tint,0.35))
 		draw_circle(point,16,Color("0b162e"))
 		draw_arc(point,16,0,TAU,32,tint,1.5,true)
