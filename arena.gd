@@ -1,6 +1,8 @@
 extends Node3D
 
 const Map = preload("res://biome.gd")
+const Flight = preload("res://flight.gd")
+var flight_rng = RandomNumberGenerator.new()
 const Art = preload("res://art.gd")
 const Powers = preload("res://powers.gd")
 var powers = Powers.new()
@@ -106,7 +108,7 @@ func _ready():
 	menu.size.x = 480
 	menu.add_theme_constant_override("separation",14)
 	heading("A R C A N U M")
-	card("Cinco reinos  •  130 inimigos  •  v0.8.0\nArraste para andar e solte para atacar.\nMude de posição para evitar as marcas vermelhas.\nToque para começar","ffda83",resume)
+	card("Cinco reinos  •  130 inimigos  •  v0.9.0\nArraste para andar e solte para atacar.\nMude de posição para evitar as marcas vermelhas.\nToque para começar","ffda83",resume)
 	refresh()
 
 func heading(title):
@@ -285,7 +287,7 @@ func resolve_zones(dt):
 			effects.flash(2,zone.point,zone.point,0.3)
 			effects.danger.erase(zone)
 
-func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO,skill=0):
+func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO,skill=0,slot=0):
 	var bolt = Art.piece(self,origin+Vector3.UP*hero.scale.x,Vector3(0.14,0.14,0.65),Powers.COLORS[school] if school else color)
 	var elements = []
 	if school>0:
@@ -294,8 +296,11 @@ func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO,s
 		for e in range(1,6):
 			if powers.ranks[e]>0:
 				elements.append(e)
-	arrows.append({"skill":skill,"elements":elements,"body":bolt,"target":target,"value":value,"school":school,"elemental":elemental,
-		"dir":direction,"bounce":spells.learned.has(10),"life":2.0})
+	var arrow = {"skill":skill,"elements":elements,"body":bolt,"target":target,"value":value,"school":school,"elemental":elemental,
+		"dir":direction,"bounce":spells.learned.has(10),"life":2.0,"flight":null}
+	if Flight.supports(skill):
+		arrow.flight = Flight.new(arrow,flight_rng.randi(),slot)
+	arrows.append(arrow)
 
 func shoot(repeated=false):
 	var pool = spells.targets(self,hero.position)
@@ -325,7 +330,11 @@ func resolve_arrows(dt):
 		var target = arrow.target
 		var bolt = arrow.body
 		arrow.life -= dt
-		if arrow.dir!=Vector3.ZERO and arrow.life>0:
+		if arrow.flight and arrow.life>0:
+			target = arrow.flight.step(self,arrow,dt)
+			if target==null and arrow.life>0:
+				continue
+		elif arrow.dir!=Vector3.ZERO and arrow.life>0:
 			var point = bolt.position*Vector3(1,0,1)+arrow.dir*dt*22
 			var edge = Map.limit(stage,point)
 			bolt.position = edge+Vector3.UP*hero.scale.x
@@ -341,7 +350,7 @@ func resolve_arrows(dt):
 				continue
 		if target!=null and target.hp>0 and arrow.life>0:
 			var end = target.body.position+Vector3.UP*target.body.scale.x
-			if arrow.dir==Vector3.ZERO and bolt.position.distance_to(end)>0.4:
+			if not arrow.flight and arrow.dir==Vector3.ZERO and bolt.position.distance_to(end)>0.4:
 				bolt.look_at(end)
 				bolt.position = bolt.position.move_toward(end,25*dt)
 				continue
@@ -349,6 +358,8 @@ func resolve_arrows(dt):
 				if arrow.school and arrow.elemental:
 					spells.strike(self,target,arrow.school,arrow.value,arrow.skill)
 				else:
+					if arrow.skill==37 and target.kind!="boss":
+						target.freeze = maxf(target.freeze,1.0)
 					powers.deal(target,arrow.value,arrow.school)
 					effects.flash(arrow.school,end,hero.position,0.35,arrow.skill)
 			else:

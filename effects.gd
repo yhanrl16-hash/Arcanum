@@ -254,6 +254,16 @@ func draw_elemental_flight():
 		var p = cam.unproject_position(bolt.position)
 		var axis = p.direction_to(cam.unproject_position(bolt.position+bolt.global_basis.z))
 		var id = arrow.skill
+		if arrow.flight:
+			var path = arrow.flight.trail
+			var tint = Color(Powers.COLORS[arrow.school])
+			for j in range(1,path.size()):
+				var strength = float(j)/path.size()
+				var start = cam.unproject_position(path[j-1])
+				var finish = cam.unproject_position(path[j])
+				draw_line(start,finish,Color(tint,0.58*strength),1+4*strength,true)
+				if j%3==0:
+					draw_circle(finish,1.7*strength,Color(Color.WHITE,strength))
 		if id>0:
 			draw_bolt(id,p,axis,clock,Color(Powers.COLORS[arrow.school]))
 		else:

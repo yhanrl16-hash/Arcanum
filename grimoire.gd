@@ -5,18 +5,18 @@ const ELEMENT = ["","Gelo","Fogo","Sombra","Raio","Veneno"]
 const FORMS = ["Míssil","Anel","Espírito","Escudo"]
 const TRAITS = ["","Lentidão por 1,6 s","Dano +40%","Drena 1 PV","Salta para outro alvo","6 de dano em 3 s"]
 const CARDS = {
-	6:["Frontal",0,"Outra flecha por disparo, com 55% do dano base."],
-	7:["Rajada",0,"Repete o tiro após 0,16 s com 70% do dano."],
+	6:["Frontal",0,"Flecha extra em arco, com 55% do dano base."],
+	7:["Rajada",0,"Repete em S após 0,16 s com 70% do dano."],
 	8:["Diagonais",0,"Duas flechas a 30° com 65% do dano cada."],
-	9:["Ricochete",0,"A flecha principal salta para outro alvo com 75% do dano."],
+	9:["Ricochete",0,"Salta em arco para outro alvo com 75% do dano."],
 	10:["Rebote",0,"Rebate as diagonais e lança uma flecha via parede."],
 	11:["Agilidade",0,"Aumenta a frequência de disparo em 25%."],
 	12:["Força",0,"Aumenta o dano base das flechas em 25%."],
 	13:["Precisão",0,"20% de chance de dano duplo na flecha principal."],
 	14:["Esquiva",0,"20% de chance de evitar um golpe por completo."],
-	35:["Bola de fogo",2,"Atinge o inimigo mais próximo com 80 de dano."],
+	35:["Bola de fogo",2,"Sobe e mergulha no alvo mais próximo. Dano 80."],
 	36:["Garra dracônica",2,"Causa 95 de dano aos inimigos a até 4 m."],
-	37:["Setas de gelo",1,"Até 3 alvos sofrem 26 de dano e congelam por 1 s."],
+	37:["Setas de gelo",1,"Leque curvo. Até 3 alvos, 26 de dano e gelo por 1 s."],
 	38:["Disco glacial",1,"Congela por 2 s e causa 38 de dano em 5 m."],
 	39:["Nevasca",1,"Todos sofrem 18 de dano e 4 s de lentidão."],
 	40:["Fúria do trovão",4,"Atinge até 4 inimigos com 40 de dano."],
@@ -24,9 +24,9 @@ const CARDS = {
 	42:["Surto",4,"Dobra todo o dano causado durante 4 s."],
 	43:["Espinhos",5,"Prende por 1,5 s e envenena alvos a até 6 m."],
 	44:["Poção tóxica",5,"Envenena todos por 6 s, causando 8 de dano/s."],
-	45:["Mísseis arcanos",3,"Lança 4 projéteis perseguidores de 20 de dano."],
+	45:["Mísseis arcanos",3,"4 mísseis orbitam, exploram e caçam. Dano 20 cada."],
 	46:["Raio sombrio",3,"Perfura os inimigos alinhados ao mais próximo. Dano 68."],
-	47:["Investida",3,"Distribui 6 disparos de 16 de dano entre os alvos."],
+	47:["Investida",3,"6 disparos cruzados em S. Dano 16 cada."],
 	48:["Polimorfia",3,"Transforma inimigos comuns em ovelhas por 3 s."],
 }
 var learned = {}
@@ -42,8 +42,12 @@ func card(id):
 		return CARDS[id]
 	var e = id%5+1
 	var form = floori((id-15)/5.0)
-	var action = ["Disparo automático de 16 a cada 1,5 s.","Causa 14 de dano ao tocar inimigos em órbita.",
-		"Aliado que atira a cada 1,1 s. Dano 10.","+10 de barreira. Retalia em 4 m com 18 de dano."][form]
+	var action = [
+		"Orbita e caça. Disparo a cada 1,5 s. Dano 16.",
+		["Elipse","Órbita pulsante","Órbita em oito","Órbita ondulada","Trevo"][e-1]+". Dano 14 por contato.",
+		["Arco lateral","Tiro alto","Hélice","Zigue-zague","Serpentina"][e-1]+". Dano 10 a cada 1,1 s.",
+		"+10 de barreira. Retalia em 4 m com 18 de dano."
+	][form]
 	return [FORMS[form]+" • "+ELEMENT[e],e,action+" "+TRAITS[e]+"."]
 
 func learn(id):
@@ -106,9 +110,22 @@ func defend(a,value):
 	return value-used
 
 func position_at(a,id):
-	var orbit = id<25
-	var angle = a.model_time*(3.4 if orbit else 1.4)+id*TAU/5
-	return a.hero.position+Vector3(cos(angle),0,sin(angle))*(2.2 if orbit else 1.35)
+	var t = a.model_time
+	var angle = t*(3.4 if id<25 else 1.4)+id*TAU/5
+	var radial = Vector3(cos(angle),0,sin(angle))
+	var offset = radial*1.35
+	match id:
+		20: offset = Vector3(2.8*cos(angle),0,1.65*sin(angle)).rotated(Vector3.UP,t*0.42)
+		21: offset = radial*(2.2+0.85*sin(t*4.2))
+		22: offset = Vector3(2.8*sin(angle),0,1.85*sin(2*angle)).rotated(Vector3.UP,-t*0.5)
+		23: offset = radial.rotated(Vector3.UP,0.16*sin(t*13))*(2.2+0.4*cos(t*11))
+		24: offset = radial*(2.1+0.8*cos(3*angle))
+		25: offset = Vector3(cos(angle)*1.85,0,sin(angle))
+		26: offset = radial*(1.4+0.45*sin(t*4))
+		27: offset = Vector3(1.7*sin(angle),0,1.2*sin(2*angle))
+		28: offset = radial.rotated(Vector3.UP,0.28*sin(t*7))*1.45
+		29: offset = radial*(1.45+0.35*cos(angle*3))
+	return Map.limit(a.stage,a.hero.position+offset)
 
 func cooldown(id,seconds):
 	return seconds*(1.0-0.15*(learned[id]-1))
@@ -167,9 +184,15 @@ func cast(a,id):
 		surge = 4
 		a.powers.multiplier = 2
 		return
+	if id in [35,37]:
+		var count = mini(pool.size(),1 if id==35 else 3)
+		for i in count:
+			var lane = 1 if count==1 else (i*2 if count==2 else i)
+			a.launch(p,pool[i],80 if id==35 else 26,e,false,Vector3.ZERO,id,lane)
+		return
 	if id in [45,47]:
 		for i in (4 if id==45 else 6):
-			a.launch(p+Vector3.RIGHT.rotated(Vector3.UP,i*1.3),pool[0 if id==45 else i%pool.size()],20 if id==45 else 16,e,false,Vector3.ZERO,id)
+			a.launch(p,pool[0 if id==45 else i%pool.size()],20 if id==45 else 16,e,false,Vector3.ZERO,id,i)
 		return
 	for i in pool.size():
 		var f = pool[i]
@@ -177,9 +200,7 @@ func cast(a,id):
 		var d = delta.length()
 		var value = 0
 		match id:
-			35 when i==0: value = 80
 			36 when d<=4: value = 95
-			37 when i<3: value = 26
 			38 when d<=5: value = 38
 			39:
 				value = 18
@@ -194,8 +215,8 @@ func cast(a,id):
 				f.sheep = 3.0
 				f.body.visible = false
 			_: continue
-		if id in [37,38,43] and f.kind!="boss":
-			f.freeze = maxf(f.freeze,{37:1.0,38:2.0,43:1.5}[id])
+		if id in [38,43] and f.kind!="boss":
+			f.freeze = maxf(f.freeze,{38:2.0,43:1.5}[id])
 		a.powers.deal(f,value,e)
 		if id not in [36,38,39,41,46]:
 			a.effects.flash(e,f.body.position+Vector3.UP,p+Vector3.UP,0.62,id)

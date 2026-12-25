@@ -81,6 +81,13 @@ func draw_bolt(id,p,v,time,c):
 		29:
 			for j in 3:
 				shard(p+v*j*7,n.rotated(j*2+time*10),7,3,c)
+		35:
+			draw_trail(2,p,v,time,c)
+			draw_circle(p,12,c)
+			draw_circle(p,7,Color("fff6a3"))
+		37:
+			shard(p,-v,17,5,c)
+			draw_line(p,p+v*24,c,3,true)
 		45:
 			for j in 4:
 				shard(p+v*j*7+n*sin(time*10+j)*5,-v,9,5-j,c)
@@ -183,8 +190,7 @@ func draw_cast(id,p,source,c,t):
 		30,31,32,33,34:
 			draw_trail(id-29,source.lerp(p,extent),-v,t,c)
 		35:
-			var head = source.lerp(p,minf(1,t*3))
-			draw_trail(2,head,-v,t,c)
+			var head = p
 			draw_circle(head,16*fade,c)
 			draw_circle(head,10*fade,Color("ffef94",fade))
 			if t>0.3:
@@ -195,9 +201,9 @@ func draw_cast(id,p,source,c,t):
 			for j in [-1,0,1]:
 				draw_arc(p+Vector2(j*26,-9),81,-2.9+t*2.3,0.1+t*2.3,38,c,9*fade+1,true)
 		37:
-			var tip = source.lerp(p,minf(1,t*3))
-			shard(tip,v,19,5,c)
-			draw_line(tip,tip-v*33,c,3,true)
+			for j in 5:
+				var ice = Vector2.UP.rotated((j-2)*0.48)
+				shard(p+ice*18*t,ice,23*fade,4,c)
 		38:
 			for j in 12:
 				var a = TAU*j/12+t*3
