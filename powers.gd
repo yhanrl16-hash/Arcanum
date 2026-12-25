@@ -19,11 +19,25 @@ func options():
 	for i in 49:
 		if (i<6 and ranks[i]<5) or (i>=6 and not spells.learned.has(i)):
 			pool.append(i)
+	var upgrades = []
+	for id in 6:
+		if ranks[id]>0 and ranks[id]<5:
+			upgrades.append(id)
+	for id in spells.learned:
+		if id>=15 and spells.learned[id]<3:
+			upgrades.append(id)
 	pool.shuffle()
+	if upgrades.size() and randf()<0.65:
+		var upgrade = upgrades.pick_random()
+		pool.erase(upgrade)
+		var choices = pool.slice(0,2)
+		choices.append(upgrade)
+		choices.shuffle()
+		return choices
 	return pool.slice(0,3)
 
 func base(level,extra=0):
-	return roundi((12 + 2*(level-1) + (ranks[0]+extra)*5)*(1.25 if spells.learned.has(12) else 1.0))
+	return roundi((12 + roundi(1.5*(level-1)) + (ranks[0]+extra)*5)*(1.25 if spells.learned.has(12) else 1.0))
 
 func describe(i,level):
 	var n = ranks[i]

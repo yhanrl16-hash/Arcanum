@@ -37,8 +37,27 @@ static func limit(stage,pos):
 	p.x = clampf(p.x,CENTER.x-width,CENTER.x+width)
 	return to_world(p)
 
+# 0 north, 1 east, 2 south, 3 west. Stay inside the beveled corners.
 static func spawn_at(stage,side,offset):
 	var spec = MAPS[stage]
-	var x = (spec[1]-spec[4]-8)*offset
-	var y = spec[2]+12 if side<0 else spec[3]-12
-	return to_world(Vector2(CENTER.x+x,y))
+	var point = Vector2(CENTER.x,(spec[2]+spec[3])*0.5)
+	if side%2==0:
+		point.x += (spec[1]-spec[4]+10)*offset
+		point.y = spec[2]+12 if side==0 else spec[3]-12
+	else:
+		point.x += (spec[1]-12)*(1 if side==1 else -1)
+		point.y += ((spec[3]-spec[2])*0.5-spec[4]-8)*offset
+	return to_world(point)
+
+static func safe_entry(stage,side,hero):
+	var best = Vector3.ZERO
+	var farthest = -1.0
+	for offset in [randf_range(-1,1),-1.0,1.0]:
+		var point = spawn_at(stage,side,offset)
+		var distance = point.distance_to(hero)
+		if distance>=4.0:
+			return point
+		if distance>farthest:
+			best = point
+			farthest = distance
+	return best

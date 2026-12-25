@@ -42,7 +42,8 @@ func run():
 	a.resume()
 	var sample = preload("res://powers.gd").new()
 	sample.ranks[2] = 5
-	sample.spells.learn(33)
+	for rank in 3:
+		sample.spells.learn(33)
 	seen.clear()
 	seed(123)
 	for trial in 500:
@@ -52,6 +53,22 @@ func run():
 			assert(draw.count(item)==1 and item!=2 and item!=33)
 			seen[item] = true
 	assert(seen.size()==47)
+	sample.spells.learn(15)
+	var offered = 0
+	for trial in 200:
+		if 15 in sample.options():
+			offered += 1
+	assert(offered>80 and offered<180)
+	for i in 3:
+		sample.spells.learn(15)
+	assert(sample.spells.learned[15]==3 and is_equal_approx(sample.spells.cooldown(15,10),7.0))
+	assert(sample.spells.capacity==16)
+	for stage in 5:
+		for side in 4:
+			for j in 30:
+				var hero = a.Map.spawn_at(stage,side,randf_range(-1,1))
+				var entry = a.Map.safe_entry(stage,side,hero)
+				assert(entry.distance_to(hero)>=4 and entry.is_equal_approx(a.Map.limit(stage,entry)))
 	for i in 4:
 		a.summon()
 		var f = a.foes.back()
@@ -63,7 +80,8 @@ func run():
 	a.take_damage(12)
 	assert(a.health==98 and s.shield==0)
 	for id in range(6,49):
-		s.learn(id)
+		if not s.learned.has(id):
+			s.learn(id)
 	assert(s.capacity==50)
 	s.advance(a,0.016)
 	assert(s.runes.size()==14)
@@ -107,7 +125,7 @@ func run():
 		a.effects.shots.clear()
 		archer.body.queue_free()
 		if stage>0:
-			a.kills = stage*20+19
+			a.kills = (stage+1)*a.Campaign.PER_STAGE-1
 			a.summon()
 			a.delay = 3
 			a.foes[0].cast = 0

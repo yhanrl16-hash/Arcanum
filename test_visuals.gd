@@ -45,5 +45,16 @@ func run():
 		await process_frame
 	for e in range(1,6):
 		assert(a.effects.bursts.any(func(b): return b.kind==e))
+	for id in range(6,49):
+		a.spells.learn(id)
+		if id not in [11,12]:
+			a.effects.flash(1,Vector3.RIGHT,Vector3.UP,0.5,id)
+	for id in range(35,49):
+		a.spells.cast(a,id)
+	a.spells.advance(a,0.016)
+	a.effects.advance(0.1)
+	await process_frame
+	await process_frame
+	assert(a.effects.pickups.size()==14)
 	print("PASS: backgrounds, viewport, trails and impact events")
 	quit()

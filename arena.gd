@@ -14,6 +14,9 @@ var step_phase = 0.0
 var rise_time = 0.0
 const Campaign = preload("res://campaign.gd")
 var stage = 0
+var sides = []
+var exposed = 0.0
+var last_cover = Vector3.ZERO
 var scenery
 var received = 0
 var restored = 0
@@ -103,7 +106,7 @@ func _ready():
 	menu.size.x = 480
 	menu.add_theme_constant_override("separation",14)
 	heading("A R C A N U M")
-	card("Cinco reinos  •  100 inimigos  •  v0.7.0\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
+	card("Cinco reinos  •  130 inimigos  •  v0.8.0\nArraste para andar e solte para atacar.\nMude de posição para evitar as marcas vermelhas.\nToque para começar","ffda83",resume)
 	refresh()
 
 func heading(title):
@@ -177,12 +180,30 @@ func summon():
 	var index = kills - stage*Campaign.PER_STAGE + foes.size()+1
 	var foe = Campaign.enemy(stage,index)
 	var body = Art.actor(self,foe.kind,stage)
-	var side = -1 if hero.position.z>0 else 1
-	if abs(hero.position.z)<4:
-		side = [-1,1].pick_random()
-	body.position = Map.spawn_at(stage,side,randf_range(-1,1))
+	if sides.is_empty():
+		sides = [0,1,2,3]
+		sides.shuffle()
+	body.position = Map.safe_entry(stage,sides.pop_back(),hero.position)
 	foe.body = body
 	foes.append(foe)
+	# Armored enemies mark the last observed position, even if killed mid-cast.
+	if foe.kind=="tank":
+		mark_ground(hero.position,1.45,1.8)
+
+func mark_ground(point,seconds,radius):
+	effects.danger.append({"point":point,"radius":radius,"duration":seconds,"time":seconds})
+
+func check_exposure(dt):
+	if hero.position.distance_to(last_cover)>1.5:
+		last_cover = hero.position
+		exposed = 0
+	if foes.is_empty():
+		return
+	exposed += dt
+	if exposed>=maxf(3.4,6.0-stage*0.55):
+		exposed = 0
+		mark_ground(hero.position,1.35-stage*0.08,1.65)
+
 
 func move_shots(dt):
 	for shot in effects.shots.duplicate():
@@ -211,7 +232,7 @@ func special_attack(foe,goal,dt):
 	var distance = body.position.distance_to(goal)
 	var archer = foe.kind=="archer"
 	if foe.dash:
-		var speed = 12.0 if foe.ice<=0 else 6.0
+		var speed = (12.0+stage) * (1.0 if foe.ice<=0 else 0.5)
 		body.position = body.position.move_toward(foe.aim,speed*dt)
 		if body.position.distance_to(goal)<0.53*(body.scale.x+hero.scale.x):
 			take_damage(foe.attack+4)
@@ -222,7 +243,7 @@ func special_attack(foe,goal,dt):
 		turn(body,foe.aim-body.position,dt)
 		foe.windup = maxf(0,foe.windup-dt)
 		if foe.windup<=0:
-			foe.cast = 2.5-stage*0.24
+			foe.cast = 2.25-stage*0.23
 			if archer:
 				volley(foe)
 			else:
@@ -231,7 +252,7 @@ func special_attack(foe,goal,dt):
 	foe.cast -= dt
 	if distance<=(10.0 if archer else 7.5) and distance>0.2 and foe.cast<=0:
 		foe.aim = goal
-		foe.windup = 0.88-0.05*stage
+		foe.windup = (0.73 if archer else 0.88)-0.04*stage
 		return true
 	if archer and distance<=8.0 and distance>0.2:
 		turn(body,goal-body.position,dt)
@@ -264,7 +285,7 @@ func resolve_zones(dt):
 			effects.flash(2,zone.point,zone.point,0.3)
 			effects.danger.erase(zone)
 
-func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO):
+func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO,skill=0):
 	var bolt = Art.piece(self,origin+Vector3.UP*hero.scale.x,Vector3(0.14,0.14,0.65),Powers.COLORS[school] if school else color)
 	var elements = []
 	if school>0:
@@ -273,7 +294,7 @@ func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO):
 		for e in range(1,6):
 			if powers.ranks[e]>0:
 				elements.append(e)
-	arrows.append({"elements":elements,"body":bolt,"target":target,"value":value,"school":school,"elemental":elemental,
+	arrows.append({"skill":skill,"elements":elements,"body":bolt,"target":target,"value":value,"school":school,"elemental":elemental,
 		"dir":direction,"bounce":spells.learned.has(10),"life":2.0})
 
 func shoot(repeated=false):
@@ -284,19 +305,19 @@ func shoot(repeated=false):
 	var p = hero.position
 	facing = p.direction_to(target.body.position)
 	if repeated:
-		launch(p,target,roundi(powers.base(level)*0.7))
+		launch(p,target,roundi(powers.base(level)*0.7),0,false,Vector3.ZERO,7)
 		return
 	launch(p,target,0)
 	var value = powers.base(level)
 	if spells.learned.has(6):
-		launch(p+facing.cross(Vector3.UP)*0.4,target,roundi(value*0.55))
+		launch(p+facing.cross(Vector3.UP)*0.4,target,roundi(value*0.55),0,false,Vector3.ZERO,6)
 	if spells.learned.has(7):
 		spells.repeat_in = 0.16
 	if spells.learned.has(8):
 		for side in [-1,1]:
-			launch(p,null,roundi(value*0.65),0,false,facing.rotated(Vector3.UP,side*PI/6))
+			launch(p,null,roundi(value*0.65),0,false,facing.rotated(Vector3.UP,side*PI/6),8)
 	if spells.learned.has(10):
-		launch(p,null,roundi(value*0.65),0,false,Vector3.LEFT if p.x<0 else Vector3.RIGHT)
+		launch(p,null,roundi(value*0.65),0,false,Vector3.LEFT if p.x<0 else Vector3.RIGHT,10)
 	delay = 1.0/attack_rate()
 
 func resolve_arrows(dt):
@@ -326,10 +347,10 @@ func resolve_arrows(dt):
 				continue
 			if arrow.value:
 				if arrow.school and arrow.elemental:
-					spells.strike(self,target,arrow.school,arrow.value)
+					spells.strike(self,target,arrow.school,arrow.value,arrow.skill)
 				else:
 					powers.deal(target,arrow.value,arrow.school)
-					effects.flash(arrow.school,end,hero.position,0.25)
+					effects.flash(arrow.school,end,hero.position,0.35,arrow.skill)
 			else:
 				var heal = mini(100-health,powers.hit(target,foes,level,health))
 				health += heal
@@ -340,7 +361,7 @@ func resolve_arrows(dt):
 				if spells.learned.has(9):
 					for other in spells.targets(self,target.body.position):
 						if other!=target:
-							launch(target.body.position,other,roundi(powers.base(level)*0.75))
+							launch(target.body.position,other,roundi(powers.base(level)*0.75),0,false,Vector3.ZERO,9)
 							break
 		bolt.queue_free()
 		arrows.erase(arrow)
@@ -373,7 +394,7 @@ func refresh():
 	life_bar.value = health
 	xp_bar.max_value = Campaign.threshold(level)
 	xp_bar.value = xp
-	var line = "%s   •   %d/20" % [Campaign.MAPS[stage],kills-stage*Campaign.PER_STAGE]
+	var line = "%s   •   %d/%d" % [Campaign.MAPS[stage],kills-stage*Campaign.PER_STAGE,Campaign.PER_STAGE]
 	for foe in foes:
 		if foe.kind=="boss":
 			line = "%s   •   %d/%d PV" % [Campaign.LORDS[stage],foe.hp,foe.max_hp]
@@ -399,6 +420,12 @@ func stats():
 
 func next_stage():
 	stage += 1
+	sides.clear()
+	exposed = 0
+	last_cover = Vector3.ZERO
+	effects.bursts.clear()
+	effects.numbers.clear()
+	effects.rewards.clear()
 	spells.reset_stage()
 	powers.multiplier = 1
 	for arrow in arrows:
@@ -410,7 +437,7 @@ func next_stage():
 	health = mini(100,health+25)
 	immunity = 0
 	hero.visible = true
-	spawn = 0.45
+	spawn = 3.0
 	delay = 0
 	resume()
 	refresh()
@@ -479,11 +506,12 @@ func _physics_process(dt):
 	var remaining = (stage+1)*Campaign.PER_STAGE-kills-foes.size()
 	if spawn <= 0 and (remaining>1 or (remaining==1 and foes.is_empty())):
 		summon()
-		spawn = maxf(0.78,1.98-level*0.115)
+		spawn = maxf(0.90,1.92-stage*0.22)
 	var moving = axis.length()>0.09
 	var desired = Vector3(axis.x,0,axis.y)*move_speed() if moving else Vector3.ZERO
 	velocity = velocity.move_toward(desired,move_speed()*dt*(7 if moving else 12))
 	hero.position = Map.limit(stage,hero.position+velocity*dt)
+	check_exposure(dt)
 	step_phase += velocity.length()*dt*2.2
 	model_time += dt
 	Art.walk(hero,step_phase,velocity.length()/move_speed())
