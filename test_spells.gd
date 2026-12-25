@@ -13,19 +13,45 @@ func run():
 	a._physics_process(0.6)
 	var w = a.wheel
 	var seen = {}
-	for page in 10:
-		w.show_page(page)
-		assert(w.buttons.size()<=5)
-		for b in w.buttons:
-			b.pressed.emit()
-			assert(not seen.has(w.selected))
-			seen[w.selected] = true
-			assert(w.detail.text.length()>10)
-			assert(b.position.x+b.size.x<=540)
+	assert(w.buttons.size()==3 and w.offers.size()==3)
+	a.upgrade(99)
+	assert(a.mode=="choice")
+	for b in w.buttons:
+		b.pressed.emit()
+		assert(not seen.has(w.selected))
+		seen[w.selected] = true
+		assert(b.get_child(0).texture.region.has_area())
 		await process_frame
-	assert(seen.size()==49)
+	var icons = {}
+	for id in 49:
+		var rect = w.icon(id).region
+		assert(not icons.has(rect) and rect.end.x<=w.sheet.get_width() and rect.end.y<=w.sheet.get_height())
+		icons[rect] = true
+	var chosen = w.selected
 	w.commit()
-	assert(a.mode=="play" and a.spells.learned.has(48))
+	assert(a.mode=="play")
+	if chosen<6:
+		assert(a.powers.ranks[chosen]==1)
+	else:
+		assert(a.spells.learned.has(chosen))
+	a.queue_free()
+	await process_frame
+	a = preload("res://arena.tscn").instantiate()
+	root.add_child(a)
+	a.set_physics_process(false)
+	a.resume()
+	var sample = preload("res://powers.gd").new()
+	sample.ranks[2] = 5
+	sample.spells.learn(33)
+	seen.clear()
+	seed(123)
+	for trial in 500:
+		var draw = sample.options()
+		assert(draw.size()==3)
+		for item in draw:
+			assert(draw.count(item)==1 and item!=2 and item!=33)
+			seen[item] = true
+	assert(seen.size()==47)
 	for i in 4:
 		a.summon()
 		var f = a.foes.back()
@@ -65,5 +91,33 @@ func run():
 		a.next_stage()
 		assert(a.arrows.is_empty() and s.runes.is_empty() and s.shield==50)
 		await process_frame
-	print("PASS: 49 choices, 14 runes, combat, XP, 5 maps")
+	for stage in 5:
+		a.stage = stage
+		var archer = a.Campaign.enemy(stage,4)
+		assert(archer.kind=="archer")
+		archer.body = a.Art.actor(a,"archer",stage)
+		archer.body.position = Vector3.RIGHT*2
+		a.special_attack(archer,Vector3.ZERO,0.1)
+		assert(archer.body.position.x>2)
+		archer.cast = 0
+		a.special_attack(archer,Vector3.ZERO,0.1)
+		assert(archer.windup>0 and a.effects.shots.is_empty())
+		a.special_attack(archer,Vector3.ZERO,1.0)
+		assert(a.effects.shots.size()==(1 if stage<2 else 3))
+		a.effects.shots.clear()
+		archer.body.queue_free()
+		if stage>0:
+			a.kills = stage*20+19
+			a.summon()
+			a.delay = 3
+			a.foes[0].cast = 0
+			a._physics_process(0.02)
+			assert(a.foes[0].windup>0)
+			for frame in 55:
+				a._physics_process(1.0/60)
+			assert(a.effects.shots.size()==(3 if stage<3 else 5))
+			a.effects.shots.clear()
+			a.effects.danger.clear()
+			a.foes.pop_back().body.queue_free()
+	print("PASS: 500 draws, 49 icons, 14 runes, XP, ranged attacks and 5 maps")
 	quit()

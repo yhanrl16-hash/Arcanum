@@ -6,7 +6,6 @@ const TITLES = ["Flecha real","Prisão glacial","Estrela de fogo","Colheita de a
 const COLORS = ["ffda83","83edff","ff8c62","d7a1ff","ffff74","9fff85"]
 const MASTERY = ["Dano dobrado a cada 4 acertos","Congela por 0,5 s, exceto chefes","A explosão também atinge o alvo","Cura dobrada com menos de 40 de vida","O raio atinge até três vizinhos","O veneno dura 5 s"]
 var ranks = [0,0,0,0,0,0]
-var previous_skip = -1
 var spells = preload("res://grimoire.gd").new()
 var multiplier = 1
 var hits = 0
@@ -17,15 +16,11 @@ signal struck(body, amount, kind, critical)
 
 func options():
 	var pool = []
-	for i in 6:
-		if ranks[i] < 5:
+	for i in 49:
+		if (i<6 and ranks[i]<5) or (i>=6 and not spells.learned.has(i)):
 			pool.append(i)
 	pool.shuffle()
-	if pool.size() > 5:
-		if pool.back() == previous_skip:
-			pool.push_front(pool.pop_back())
-		previous_skip = pool.pop_back()
-	return pool
+	return pool.slice(0,3)
 
 func base(level,extra=0):
 	return roundi((12 + 2*(level-1) + (ranks[0]+extra)*5)*(1.25 if spells.learned.has(12) else 1.0))

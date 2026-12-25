@@ -195,6 +195,11 @@ func draw_warnings(camera):
 		var c = Color("ff9a42" if charge else "ff5875")
 		draw_line(origin,target,Color(c,0.22),48 if charge else 8,true)
 		draw_line(origin,origin.lerp(target,1-foe.windup/0.88),c,3,true)
+		if not charge:
+			for angle in arena.Campaign.spread(foe.kind,arena.stage):
+				var dir = foe.body.position.direction_to(foe.aim).rotated(Vector3.UP,angle)
+				var end = camera.unproject_position(foe.body.position+dir*17)
+				draw_dashed_line(origin,end,Color("ff696dcc"),2.5,8)
 		draw_arc(target,19,0,TAU,32,c,2,true)
 	for shot in shots:
 		var pos = camera.unproject_position(shot.pos)
@@ -210,6 +215,8 @@ func draw_spells():
 	var s = arena.spells
 	var cam = get_viewport().get_camera_3d()
 	var center = cam.unproject_position(arena.hero.position+Vector3.UP*0.85)
+	if arena.immunity>0:
+		draw_arc(center,23+(0.7-arena.immunity)*15,0,TAU,40,Color(Color.SALMON,arena.immunity),3,true)
 	if s.capacity:
 		draw_arc(center,29,-PI/2,TAU*s.shield/s.capacity-PI/2,48,Color("60edfa"),3,true)
 		ink(Vector2(15,146),"Barreira %d/%d" % [s.shield,s.capacity],Color("60edfa"),16)

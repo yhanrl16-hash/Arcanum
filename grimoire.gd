@@ -1,8 +1,6 @@
 extends RefCounted
 
 const Map = preload("res://biome.gd")
-const PAGES = ["Escolas","Flechas","Talentos","Mísseis","Órbitas","Espíritos","Escudos","Runas I","Runas II","Runas III"]
-const START = [1,6,11,15,20,25,30,35,40,45,49]
 const ELEMENT = ["","Gelo","Fogo","Sombra","Raio","Veneno"]
 const FORMS = ["Míssil","Anel","Espírito","Escudo"]
 const TRAITS = ["","Lentidão por 1,6 s","Dano +40%","Drena 1 PV","Salta para outro alvo","6 de dano em 3 s"]

@@ -9,7 +9,7 @@ static func enemy(stage,number):
 	var kind = "scout"
 	if number==PER_STAGE:
 		kind = "boss"
-	elif number in [7,13]:
+	elif number in [4,13] or (stage>=1 and number==8) or (stage>=3 and number==18):
 		kind = "archer"
 	elif number in [11,17]:
 		kind = "charger"
@@ -43,3 +43,8 @@ static func reward(kind,stage):
 
 static func threshold(level):
 	return 100+10*(level-1)
+
+static func spread(kind,stage):
+	if kind=="boss":
+		return [-0.64,-0.32,0.0,0.32,0.64] if stage>=3 else [-0.36,0.0,0.36]
+	return [-0.26,0.0,0.26] if stage>=2 else [0.0]
