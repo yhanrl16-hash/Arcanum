@@ -17,23 +17,18 @@ static func texture_for(stage):
 	return null
 
 static func build(camera,stage):
-	# Render just the painting before the 3D actors, independently of mesh culling.
-	var env = Environment.new()
-	env.background_mode = Environment.BG_CANVAS
-	env.background_canvas_max_layer = -10
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("cedaff")
-	env.ambient_light_energy = 0.42
-	camera.environment = env
-	var layer = CanvasLayer.new()
-	layer.name = "Scenery"
-	layer.layer = -10
-	camera.add_child(layer)
-	var image = TextureRect.new()
-	image.name = "Painting"
-	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	image.texture = texture_for(stage)
-	layer.add_child(image)
-	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Keep scenery in the same depth buffer as the characters. No fullscreen UI overlay.
+	var painting = Sprite3D.new()
+	painting.name = "Painting"
+	painting.texture = texture_for(stage)
+	if not painting.texture:
+		painting.free()
+		return
+	painting.shaded = false
+	painting.transparent = false
+	painting.double_sided = true
+	painting.no_depth_test = false
+	painting.position.z = -60
+	painting.pixel_size = maxf(Map.HEIGHT / painting.texture.get_height(),
+		Map.HEIGHT * Map.VIEW.aspect() / painting.texture.get_width())
+	camera.add_child(painting)

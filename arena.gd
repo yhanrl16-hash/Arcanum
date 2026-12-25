@@ -103,7 +103,7 @@ func _ready():
 	menu.size.x = 480
 	menu.add_theme_constant_override("separation",14)
 	heading("A R C A N U M")
-	card("Cinco reinos  •  100 inimigos  •  v0.6.1\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
+	card("Cinco reinos  •  100 inimigos  •  v0.7.0\nArraste para andar e solte para atacar.\nAbsorva XP e evite os círculos vermelhos.\nToque para começar","ffda83",resume)
 	refresh()
 
 func heading(title):
@@ -186,12 +186,22 @@ func summon():
 
 func move_shots(dt):
 	for shot in effects.shots.duplicate():
-		shot.pos += shot.dir*dt*8.0
+		shot.pos += shot.dir*dt*shot.speed
+		shot.life -= dt
 		if shot.pos.distance_to(hero.position)<0.6*hero.scale.x:
 			take_damage(shot.damage)
 			effects.shots.erase(shot)
-		elif shot.pos.distance_to(Map.limit(stage,shot.pos))>0.7:
+		elif shot.life<=0 or shot.pos.distance_to(Map.limit(stage,shot.pos))>0.7:
 			effects.shots.erase(shot)
+
+func volley(foe):
+	var origin = foe.body.position
+	var heading = origin.direction_to(foe.aim)
+	if heading.is_zero_approx():
+		heading = Vector3.FORWARD
+	for angle in Campaign.spread(foe.kind,stage):
+		effects.shots.append({"pos":origin,"dir":heading.rotated(Vector3.UP,angle),
+			"damage":foe.attack,"speed":6.8+stage*0.65,"life":3.5})
 
 # Lock the destination before warning the player. No homing after the warning.
 func special_attack(foe,goal,dt):
@@ -212,19 +222,24 @@ func special_attack(foe,goal,dt):
 		turn(body,foe.aim-body.position,dt)
 		foe.windup = maxf(0,foe.windup-dt)
 		if foe.windup<=0:
-			foe.cast = 2.3
+			foe.cast = 2.5-stage*0.24
 			if archer:
-				effects.shots.append({"pos":body.position,"dir":body.position.direction_to(foe.aim),"damage":foe.attack})
+				volley(foe)
 			else:
 				foe.dash = true
 		return true
 	foe.cast -= dt
 	if distance<=(10.0 if archer else 7.5) and distance>0.2 and foe.cast<=0:
 		foe.aim = goal
-		foe.windup = 0.88
+		foe.windup = 0.88-0.05*stage
 		return true
 	if archer and distance<=8.0 and distance>0.2:
 		turn(body,goal-body.position,dt)
+		var away = goal.direction_to(body.position)
+		var motion = away if distance<4.0 else away.cross(Vector3.UP)*sin(model_time*2+foe.level)
+		var speed = foe.pace*(0.28 if foe.ice>0 else 0.78)
+		body.position = Map.limit(stage,body.position+motion*dt*speed)
+		Art.walk(body,model_time*5,0.65)
 		return true
 	return false
 
@@ -341,7 +356,7 @@ func turn(body, direction, dt):
 		body.rotation.y = lerp_angle(body.rotation.y,atan2(-direction.x,-direction.z),1-exp(-14*dt))
 
 func upgrade(index):
-	if mode != "choice":
+	if mode != "choice" or not wheel or not wheel.offers.has(index):
 		return
 	wheel.hide()
 	wheel.queue_free()
@@ -495,8 +510,16 @@ func _physics_process(dt):
 			continue
 		var goal = Vector3(hero.position.x,0,hero.position.z)
 		if foe.kind=="boss":
+			if foe.windup>0:
+				foe.windup = maxf(0,foe.windup-dt)
+				if foe.windup<=0:
+					volley(foe)
+				continue
 			foe.cast -= dt
 			if foe.cast<=0:
+				if stage>=1:
+					foe.aim = goal
+					foe.windup = 0.85
 				Campaign.cast(effects.danger,stage,goal)
 				foe.cast = 2.9-stage*0.2
 		if foe.freeze>0 or foe.get("sheep",0)>0:
@@ -514,5 +537,5 @@ func _physics_process(dt):
 			take_damage(foe.attack)
 			if health<=0:
 				break
-	hero.visible = immunity<=0 or int(immunity*12)%2==0
+	hero.visible = true
 	check_round()

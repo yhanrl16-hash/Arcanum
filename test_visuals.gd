@@ -14,17 +14,21 @@ func run():
 			a.next_stage()
 		await process_frame
 		var cam = root.get_camera_3d()
-		var painting = cam.get_node("Scenery/Painting")
-		assert(cam.environment.background_mode==Environment.BG_CANVAS)
-		assert(painting.get_parent().layer<=cam.environment.background_canvas_max_layer)
+		var painting = cam.get_node("Painting")
+		assert(painting is Sprite3D and not painting.no_depth_test and not painting.transparent)
 		assert(painting.texture and painting.texture.get_width()>800)
-		assert(painting.size==root.get_visible_rect().size)
-		assert(a.effects.size==painting.size)
+		assert(painting.pixel_size*painting.texture.get_height()>=cam.size-0.001)
+		assert(a.effects.size==root.get_visible_rect().size)
+		a.summon()
+		for body in [a.hero,a.foes.back().body]:
+			assert(body.is_visible_in_tree() and cam.is_position_in_frustum(body.global_position))
+			assert(cam.to_local(body.global_position).z>painting.position.z)
+		a.foes.pop_back().body.queue_free()
 		var pixels = painting.texture.get_image()
 		var key = pixels.get_pixel(300,400).to_html()
 		assert(not seen.has(key))
 		seen[key] = true
-		print(stage," ",painting.texture.get_class()," ",painting.size," ",key)
+		print(stage," ",painting.texture.get_class()," ",painting.pixel_size," ",key)
 	a.summon()
 	a.foes[0].body.position = Vector3.RIGHT*4
 	a.foes[0].hp = 10000
