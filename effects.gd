@@ -254,6 +254,14 @@ func draw_elemental_flight():
 		var p = cam.unproject_position(bolt.position)
 		var axis = p.direction_to(cam.unproject_position(bolt.position+bolt.global_basis.z))
 		var id = arrow.skill
+		if arrow.has("trail"):
+			var tint = Color(Powers.COLORS[arrow.school])
+			var last = p
+			for j in range(arrow.trail.size()-1,-1,-1):
+				var previous = cam.unproject_position(arrow.trail[j])
+				var strength = (j+1)/float(arrow.trail.size())
+				draw_line(last,previous,Color(tint,0.65*strength),1+3*strength,true)
+				last = previous
 		if id>0:
 			draw_bolt(id,p,axis,clock,Color(Powers.COLORS[arrow.school]))
 		else:

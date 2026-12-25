@@ -1,5 +1,6 @@
 extends Node3D
 
+const Flight = preload("res://flight.gd")
 const Map = preload("res://biome.gd")
 const Art = preload("res://art.gd")
 const Powers = preload("res://powers.gd")
@@ -285,7 +286,7 @@ func resolve_zones(dt):
 			effects.flash(2,zone.point,zone.point,0.3)
 			effects.danger.erase(zone)
 
-func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO,skill=0):
+func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO,skill=0,slot=0):
 	var bolt = Art.piece(self,origin+Vector3.UP*hero.scale.x,Vector3(0.14,0.14,0.65),Powers.COLORS[school] if school else color)
 	var elements = []
 	if school>0:
@@ -296,6 +297,7 @@ func launch(origin,target,value,school=0,elemental=true,direction=Vector3.ZERO,s
 				elements.append(e)
 	arrows.append({"skill":skill,"elements":elements,"body":bolt,"target":target,"value":value,"school":school,"elemental":elemental,
 		"dir":direction,"bounce":spells.learned.has(10),"life":2.0})
+	Flight.prepare(arrows.back(),slot)
 
 func shoot(repeated=false):
 	var pool = spells.targets(self,hero.position)
@@ -325,7 +327,11 @@ func resolve_arrows(dt):
 		var target = arrow.target
 		var bolt = arrow.body
 		arrow.life -= dt
-		if arrow.dir!=Vector3.ZERO and arrow.life>0:
+		if arrow.has("trail") and arrow.life>0:
+			target = Flight.advance(self,arrow,dt)
+			if target==null:
+				continue
+		elif arrow.dir!=Vector3.ZERO and arrow.life>0:
 			var point = bolt.position*Vector3(1,0,1)+arrow.dir*dt*22
 			var edge = Map.limit(stage,point)
 			bolt.position = edge+Vector3.UP*hero.scale.x
@@ -341,7 +347,7 @@ func resolve_arrows(dt):
 				continue
 		if target!=null and target.hp>0 and arrow.life>0:
 			var end = target.body.position+Vector3.UP*target.body.scale.x
-			if arrow.dir==Vector3.ZERO and bolt.position.distance_to(end)>0.4:
+			if not arrow.has("trail") and arrow.dir==Vector3.ZERO and bolt.position.distance_to(end)>0.4:
 				bolt.look_at(end)
 				bolt.position = bolt.position.move_toward(end,25*dt)
 				continue

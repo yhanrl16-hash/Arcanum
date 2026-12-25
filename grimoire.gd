@@ -24,9 +24,9 @@ const CARDS = {
 	42:["Surto",4,"Dobra todo o dano causado durante 4 s."],
 	43:["Espinhos",5,"Prende por 1,5 s e envenena alvos a até 6 m."],
 	44:["Poção tóxica",5,"Envenena todos por 6 s, causando 8 de dano/s."],
-	45:["Mísseis arcanos",3,"Lança 4 projéteis perseguidores de 20 de dano."],
+	45:["Mísseis arcanos",3,"4 mísseis orbitam, vagam e caçam. 20 de dano cada."],
 	46:["Raio sombrio",3,"Perfura os inimigos alinhados ao mais próximo. Dano 68."],
-	47:["Investida",3,"Distribui 6 disparos de 16 de dano entre os alvos."],
+	47:["Investida",3,"6 disparos em arcos alternados. 16 de dano cada."],
 	48:["Polimorfia",3,"Transforma inimigos comuns em ovelhas por 3 s."],
 }
 var learned = {}
@@ -42,7 +42,7 @@ func card(id):
 		return CARDS[id]
 	var e = id%5+1
 	var form = floori((id-15)/5.0)
-	var action = ["Disparo automático de 16 a cada 1,5 s.","Causa 14 de dano ao tocar inimigos em órbita.",
+	var action = ["Orbita e caça a cada 1,5 s. Dano 16.","Órbita pulsante. 14 de dano por contato.",
 		"Aliado que atira a cada 1,1 s. Dano 10.","+10 de barreira. Retalia em 4 m com 18 de dano."][form]
 	return [FORMS[form]+" • "+ELEMENT[e],e,action+" "+TRAITS[e]+"."]
 
@@ -108,7 +108,9 @@ func defend(a,value):
 func position_at(a,id):
 	var orbit = id<25
 	var angle = a.model_time*(3.4 if orbit else 1.4)+id*TAU/5
-	return a.hero.position+Vector3(cos(angle),0,sin(angle))*(2.2 if orbit else 1.35)
+	var radius = 2.2+0.55*sin(angle*2) if orbit else 1.35
+	var offset = Vector3(cos(angle),0,sin(angle) if orbit else sin(2*angle)*0.68)
+	return Map.limit(a.stage,a.hero.position+offset*radius)
 
 func cooldown(id,seconds):
 	return seconds*(1.0-0.15*(learned[id]-1))
@@ -143,7 +145,7 @@ func advance(a,dt):
 			var origin = p if id<20 else position_at(a,id)
 			var pool = targets(a,origin)
 			if pool.size():
-				a.launch(origin,pool[0],16 if id<20 else 10,e,true,Vector3.ZERO,id)
+				a.launch(origin,null if id<20 else pool[0],16 if id<20 else 10,e,true,Vector3.ZERO,id)
 				timers[id] = cooldown(id,1.5 if id<20 else 1.1)
 	for rune in runes.duplicate():
 		rune.age += dt
@@ -169,7 +171,8 @@ func cast(a,id):
 		return
 	if id in [45,47]:
 		for i in (4 if id==45 else 6):
-			a.launch(p+Vector3.RIGHT.rotated(Vector3.UP,i*1.3),pool[0 if id==45 else i%pool.size()],20 if id==45 else 16,e,false,Vector3.ZERO,id)
+			var origin = p if id==45 else Map.limit(a.stage,p+Vector3.RIGHT.rotated(Vector3.UP,i*1.3))
+			a.launch(origin,null if id==45 else pool[i%pool.size()],20 if id==45 else 16,e,false,Vector3.ZERO,id,i)
 		return
 	for i in pool.size():
 		var f = pool[i]
