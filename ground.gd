@@ -2,22 +2,38 @@ extends RefCounted
 
 const Map = preload("res://biome.gd")
 
-# The painting sits behind the entire 3D world, parallel to the camera.
-# Projecting it onto a horizontal plane would tilt the painted perspective twice.
+static func texture_for(stage):
+	var path = Map.path(stage)
+	if ResourceLoader.exists(path):
+		var imported = load(path) as Texture2D
+		if imported:
+			return imported
+	# A fresh checkout can run before the editor creates its import cache.
+	if FileAccess.file_exists(path):
+		var raw = Image.new()
+		if raw.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) == OK:
+			return ImageTexture.create_from_image(raw)
+	push_error("Fundo indisponível: " + path)
+	return null
+
 static func build(camera,stage):
-	var texture = load(Map.path(stage)) as Texture2D
-	assert(texture != null)
-	var image = MeshInstance3D.new()
+	# Render just the painting before the 3D actors, independently of mesh culling.
+	var env = Environment.new()
+	env.background_mode = Environment.BG_CANVAS
+	env.background_canvas_max_layer = -10
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("cedaff")
+	env.ambient_light_energy = 0.42
+	camera.environment = env
+	var layer = CanvasLayer.new()
+	layer.name = "Scenery"
+	layer.layer = -10
+	camera.add_child(layer)
+	var image = TextureRect.new()
 	image.name = "Painting"
-	image.mesh = QuadMesh.new()
-	var ratio = float(texture.get_width())/texture.get_height()
-	var height = maxf(Map.HEIGHT,Map.HEIGHT*Map.VIEW.aspect()/ratio)
-	image.mesh.size = Vector2(height*ratio,height)
-	var material = StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_texture = texture
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	image.material_override = material
-	image.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	camera.add_child(image)
-	image.position.z = -60
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.texture = texture_for(stage)
+	layer.add_child(image)
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
