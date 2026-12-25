@@ -1,6 +1,7 @@
 extends RefCounted
 
 const NAMES = ["Arquearia","Gelo","Fogo","Magia sombria","Relâmpago","Veneno"]
+const ROLES = ["Precisão","Controle","Dano em área","Cura","Em cadeia","Dano contínuo"]
 const TITLES = ["Flecha real","Prisão glacial","Estrela de fogo","Colheita de almas","Arco voltaico","Seiva tóxica"]
 const COLORS = ["ffda83","83edff","ff8c62","d7a1ff","ffff74","9fff85"]
 const MASTERY = ["Dano dobrado a cada 4 acertos","Congela por 0,5 s, exceto chefes","A explosão também atinge o alvo","Cura dobrada com menos de 40 de vida","O raio atinge até três vizinhos","O veneno dura 5 s"]
@@ -36,7 +37,7 @@ func describe(i,level):
 		"Vida recuperada por acerto  %d → %d" % [n,n+1],
 		"Dano a outro alvo em 5 m  %d → %d" % [8*n,8*(n+1)],
 		"Dano por segundo  %d → %d  •  %d s" % [4*n,4*(n+1),5 if n==4 else 3]]
-	return "%s\n%s\n%s  •  %s" % [TITLES[i],detail[i],"Ativa agora" if n==4 else "Nv. 5",MASTERY[i]]
+	return "%s\n%s\n%s  •  %s" % [TITLES[i],detail[i],"Ativa agora" if n==4 else "Grau 5",MASTERY[i]]
 
 func deal(enemy,amount,kind,critical=false):
 	if amount<=0 or enemy.hp<=0:

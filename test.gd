@@ -57,12 +57,20 @@ func run():
 	assert(game.effects.bursts.is_empty())
 	p.tick(a,1)
 	assert(a.hp==4 and a.ice==0)
+	var terrain = []
 	var choices = 0
 	var warnings = 0
 	var bosses = 0
 	var last_speed = game.move_speed()
 	var last_rate = game.attack_rate()
 	for frame in 20000:
+		if terrain.size()==game.stage:
+			var tex = game.scenery.get_node("Ground").material_override.albedo_texture
+			assert(tex.get_width()==512 and tex.get_height()==960)
+			var border = game.scenery.get_node("Scenery").mesh
+			assert(border.get_surface_count()==1 and border.get_aabb().size.x>14)
+			assert(game.effects.region==game.stage)
+			terrain.append(border.surface_get_array_len(0))
 		game._physics_process(1.0/60)
 		if frame%120==0 or (not game.effects.danger.is_empty() and warnings==0):
 			await process_frame
@@ -97,9 +105,11 @@ func run():
 			game.menu.get_child(-1).pressed.emit()
 		if game.mode=="end":
 			break
+	assert(terrain.size()==5)
+	print("terrain=",terrain)
 	print("kills=",game.kills," level=",game.level," life=",game.health)
-	assert(game.mode=="end" and game.level==25 and choices==24 and game.kills==100 and bosses==4)
-	assert(game.total_xp==1880 and game.xp==68 and warnings>0)
+	assert(game.mode=="end" and game.level==13 and choices==12 and game.kills==100 and bosses==4)
+	assert(game.total_xp==2000 and game.xp==140 and warnings>0)
 	print("xp=",game.total_xp," remainder=",game.xp," damage=",game.powers.damage," received=",game.received)
 	assert(game.powers.by_school.reduce(func(x,y): return x+y)==game.powers.damage)
 	game.menu.get_child(-1).pressed.emit()
@@ -110,20 +120,20 @@ func run():
 	game.set_physics_process(false)
 	game.summon()
 	game.foes[0].hp = 0
-	game.xp = 39
-	game.total_xp = 39
+	game.xp = 98
+	game.total_xp = 98
 	game.spawn = 10.0
 	game._physics_process(0.01)
-	assert(game.kills==1 and game.level==1 and game.xp==39 and game.effects.orbs.size()==1)
+	assert(game.kills==1 and game.level==1 and game.xp==98 and game.effects.orbs.size()==1)
 	game.pause_round()
 	game._physics_process(1.0)
-	assert(game.xp==39)
+	assert(game.xp==98)
 	game.resume()
 	for i in 100:
 		game._physics_process(0.01)
 		if game.mode=="rise":
 			break
-	assert(game.mode=="rise" and game.level==2 and game.xp==8 and game.total_xp==49)
+	assert(game.mode=="rise" and game.level==2 and game.xp==8 and game.total_xp==108)
 	assert(game.effects.orbs.is_empty())
 	game.take_damage(15)
 	game.take_damage(15)
@@ -144,6 +154,30 @@ func run():
 	master.tick(unit,5.0)
 	assert(unit.hp==2000-37*5-30*4-100)
 	print("XP pickup, carry, pause, damage and six masteries PASS")
+	for num in [7,11]:
+		var enemy = game.Campaign.enemy(0,num)
+		enemy.body = game.Art.actor(game,enemy.kind)
+		enemy.body.position = Vector3(0,0,6)
+		enemy.cast = 0
+		game.hero.position = Vector3.ZERO
+		game.immunity = 0
+		assert(game.special_attack(enemy,game.hero.position,0.01))
+		assert(enemy.windup>0)
+		game.hero.position = Vector3(4,0,0)
+		assert(game.special_attack(enemy,game.hero.position,0.9))
+		assert(enemy.aim==Vector3.ZERO)
+		if num==7:
+			assert(game.effects.shots.size()==1)
+			for frame in 180:
+				game.move_shots(1.0/60)
+			assert(game.effects.shots.is_empty())
+		else:
+			assert(enemy.dash)
+			for frame in 40:
+				game.special_attack(enemy,game.hero.position,1.0/60)
+			assert(not enemy.dash)
+		assert(game.health==85)
+	print("Archer and charger dodge PASS")
 	current_scene.health=0
 	current_scene.check_round()
 	assert(current_scene.mode=="end")

@@ -9,15 +9,20 @@ static func enemy(stage,number):
 	var kind = "scout"
 	if number==PER_STAGE:
 		kind = "boss"
+	elif number in [7,13]:
+		kind = "archer"
+	elif number in [11,17]:
+		kind = "charger"
 	elif number%5==0:
 		kind = "tank"
 	elif number%3==0:
 		kind = "runner"
-	var lv = stage*5+ceili(number/4.0)
-	var hp = roundi((22+lv*3)*{"scout":1.0,"runner":0.7,"tank":1.65,"boss":5.5}[kind])
+	var lv = 1+floori((stage*PER_STAGE+number-1)*12.0/(TOTAL-1))
+	var hp = roundi((22+lv*3)*{"scout":1.0,"runner":0.7,"tank":1.65,"boss":6.2,"archer":0.91,"charger":1.25}[kind])
 	return {"level":lv,"kind":kind,"hp":hp,"max_hp":hp,"speed":0.0,"phase":0.0,
+		"aim":Vector3.ZERO,"windup":0.0,"dash":false,
 		"ice":0.0,"poison":0.0,"tick":0.0,"freeze":0.0,"cast":0.5,
-		"pace":(1.55+lv*0.105)*{"scout":1.0,"runner":1.43,"tank":0.69,"boss":0.63}[kind],
+		"pace":(1.55+lv*0.105)*{"scout":1.0,"runner":1.43,"tank":0.69,"boss":0.63,"archer":0.94,"charger":1.12}[kind],
 		"attack":(14 if kind=="boss" else 7)+stage*2}
 
 static func cast(zones,stage,point):
@@ -34,7 +39,7 @@ static func cast(zones,stage,point):
 		zones.append({"point":center,"radius":3.1 if stage==3 else 2.2,"duration":seconds,"time":seconds})
 
 static func reward(kind,stage):
-	return {"scout":10,"runner":14,"tank":22,"boss":50}[kind]+2*stage
+	return {"scout":10,"runner":14,"tank":22,"boss":50,"archer":16,"charger":16}[kind]+2*stage
 
 static func threshold(level):
-	return 41+3*(level-1)
+	return 100+10*(level-1)

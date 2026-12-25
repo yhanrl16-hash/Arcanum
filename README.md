@@ -1,6 +1,6 @@
-# Arcanum 0.3.0 · Os cinco reinos
+# Arcanum 0.4.0 · Os cinco reinos
 
-Abra o projeto no Godot 4.8 e execute a cena principal. Confira **v0.3.0** na tela inicial. Arraste o dedo ou o mouse para andar e solte para atirar. No computador, as setas também funcionam.
+Abra o projeto no Godot 4.8 e execute a cena principal. Confira **v0.4.0** na tela inicial. Arraste o dedo ou o mouse para andar e solte para atirar. No computador, as setas também funcionam.
 
 ## Campanha
 
@@ -14,13 +14,21 @@ Cada uma das cinco arenas recebe 19 inimigos e um chefe. O último inimigo comum
 | Jardim Tóxico | Rei dos Esporos | Área ampliada |
 | Trono do Eclipse | Monarca do Vazio | Cinco áreas em cruz |
 
+## Cenários e esquiva
+
+As bordas são decorativas. O bosque tem árvores, relva e vaga-lumes. Na cidadela, a neve cai sobre pinheiros e gelo rachado. Na forja há basalto, lava e brasas. O jardim tem árvores retorcidas, cogumelos e esporos. No trono, os cristais flutuam acima de colunas ao redor do mosaico. Cada piso tem uma insígnia central.
+
+**Arqueiros azuis** travam a mira e lançam um projétil em linha reta. **Inimigos com presas** avançam até o ponto marcado. Desloque-se para o lado durante o aviso de 0,88 s para escapar. Os ataques dos dois inimigos mantêm a direção indicada.
+
 ## Experiência
 
-Os cristais voam até o herói. A barra só aumenta na coleta. Batedores dão 10 XP, corredores 14, guardiões de escudo 22 e chefes 50 na primeira arena. Cada arena seguinte acrescenta 2 XP por inimigo. O primeiro nível exige 41 XP e o custo aumenta 3 por nível. O excedente permanece na barra. Coletar todos os 1.880 XP leva do nível 1 ao 25.
+Os cristais voam até o herói. A barra só aumenta na coleta. Batedores dão 10 XP, corredores 14, arqueiros e inimigos de investida 16, guardiões de escudo 22 e chefes 50 na primeira arena. Cada arena seguinte acrescenta 2 XP por inimigo. O primeiro nível exige 100 XP e o custo aumenta 10 por nível. O excedente permanece na barra. Coletar todos os 2.000 XP leva do nível 1 ao 13.
 
-Cada nível soma 2 ao dano base de 12 da flecha e aumenta a velocidade e a cadência, com ganhos menores após o nível 8. O herói recebe novos adornos a cada cinco níveis.
+Cada nível soma 2 ao dano base de 12 da flecha e aumenta a velocidade e a cadência, com ganhos menores após o nível 8. O herói recebe novos adornos nos níveis 3, 5, 6, 7, 9, 11 e 12.
 
 ## Pentágono de runas
+
+As escolas indicam sua função no combate. Arquearia favorece precisão, gelo controla inimigos, fogo causa dano em área, magia sombria cura, relâmpago atinge alvos em cadeia e veneno causa dano contínuo. Só a runa escolhida aumenta um grau.
 
 Toque para comparar o efeito atual ao próximo e confirme sua escolha. O pentágono oferece até cinco opções, retirando as escolas no máximo. A escolha modifica todas as flechas seguintes.
 
@@ -37,4 +45,4 @@ O painel mostra nível, vida, XP, dano direto e totais de dano. A pausa exibe o 
 
 ## Testes
 
-Execute `godot --headless -s test.gd` na raiz e confira a mensagem PASS e a ausência de erros. A simulação inclui cinco arenas, 24 evoluções, coleta e excedente de XP, efeitos máximos, pausa, dano, reinício e derrota. Confira o enquadramento e os controles também em aparelho físico.
+Execute `godot --headless -s test.gd` na raiz e confira a mensagem PASS e a ausência de erros. A simulação inclui cinco arenas, 12 evoluções, coleta e excedente de XP, efeitos máximos, pausa, dano, reinício e derrota. Confira o enquadramento e os controles também em aparelho físico.

@@ -1,6 +1,9 @@
 extends Control
 
 const Powers = preload("res://powers.gd")
+var region = 0
+var clock = 0.0
+var shots = []
 var bursts = []
 var numbers = []
 var actors = []
@@ -32,6 +35,7 @@ func impact(enemy, hero, ranks, links):
 		flash(i,point,dest,[0.19,0.46,0.38,0.47,0.22,0.58][i])
 
 func advance(dt):
+	clock += dt
 	for reward in rewards.duplicate():
 		reward.age += dt
 		if reward.age>=1:
@@ -50,6 +54,7 @@ func advance(dt):
 	queue_redraw()
 
 func _draw():
+	draw_weather()
 	for fx in bursts:
 		var t = fx.age/fx.duration
 		var p = fx.start
@@ -111,6 +116,7 @@ func ink(pos,message,tint,pixels):
 func draw_combat():
 	var camera = get_viewport().get_camera_3d()
 	draw_xp(camera)
+	draw_warnings(camera)
 	for zone in danger:
 		var pos = camera.unproject_position(zone.point)
 		var radius = zone.radius*get_viewport_rect().size.y/camera.size
@@ -150,3 +156,41 @@ func draw_xp(camera):
 	for reward in rewards:
 		var p = camera.unproject_position(reward.origin)
 		ink(p+Vector2(-24,17-reward.age*26),"+%d XP" % reward.value,Color("75fff1",1-reward.age),17)
+
+func draw_weather():
+	var tint = Color(["e7ff87","f1ffff","ff9245","caff57","dca2ff"][region])
+	for j in 36:
+		var t = clock*(0.6+j%4*0.1)+j
+		var speed = [12,46,-48,-23,-13][region]
+		var pos = Vector2(22+fposmod(137*j+sin(t)*19,496),123+fposmod(91*j+t*speed,730))
+		var light = 0.33+sin(t*2)*0.21
+		var c = Color(tint,light)
+		match region:
+			0:
+				draw_circle(pos,4,Color(tint,light*0.23))
+				draw_circle(pos,1.6,c)
+			1: draw_circle(pos,1+j%3*0.6,c)
+			2: draw_line(pos,pos+Vector2(-2,6),c,2,true)
+			3: draw_arc(pos,2+j%4,0,TAU,12,c,1.2,true)
+			4:
+				draw_line(pos-Vector2.UP*4,pos+Vector2.UP*4,c,1.5,true)
+				draw_line(pos-Vector2.RIGHT*3,pos+Vector2.RIGHT*3,c,1.5,true)
+
+func draw_warnings(camera):
+	for foe in actors:
+		if foe.windup<=0:
+			continue
+		var origin = camera.unproject_position(foe.body.position)
+		var target = camera.unproject_position(foe.aim)
+		var charge = foe.kind=="charger"
+		var c = Color("ff9a42" if charge else "ff5875")
+		draw_line(origin,target,Color(c,0.22),48 if charge else 8,true)
+		draw_line(origin,origin.lerp(target,1-foe.windup/0.88),c,3,true)
+		draw_arc(target,19,0,TAU,32,c,2,true)
+	for shot in shots:
+		var pos = camera.unproject_position(shot.pos)
+		var tail = camera.unproject_position(shot.pos-shot.dir*0.88)
+		draw_line(pos,tail,Color("ff405e90"),7,true)
+		draw_circle(pos,10,Color("ff244777"))
+		draw_circle(pos,6,Color("ff3350"))
+		draw_circle(pos,3,Color("fff4da"))
