@@ -1,11 +1,16 @@
 extends RefCounted
 
 const NAMES = ["Arquearia","Gelo","Fogo","Magia sombria","Relâmpago","Veneno"]
-const INFO = ["+5 de dano por flecha","Lentidão por mais 0,6 s","Explosão de +6 de dano ao redor","Recupere +1 de vida por acerto","+8 de dano em outro alvo próximo","+4 de dano por segundo por 3 s"]
+const TITLES = ["Flecha real","Prisão glacial","Estrela de fogo","Colheita de almas","Arco voltaico","Seiva tóxica"]
 const COLORS = ["ffda83","83edff","ff8c62","d7a1ff","ffff74","9fff85"]
+const MASTERY = ["Dano dobrado a cada 4 acertos","Congela por 0,5 s, exceto chefes","A explosão também atinge o alvo","Cura dobrada com menos de 40 de vida","O raio atinge até três vizinhos","O veneno dura 5 s"]
 var ranks = [0,0,0,0,0,0]
 var previous_skip = -1
-var chain_target = null
+var hits = 0
+var links = []
+var damage = 0
+var by_school = [0,0,0,0,0,0]
+signal struck(body, amount, kind, critical)
 
 func options():
 	var pool = []
@@ -19,29 +24,62 @@ func options():
 		previous_skip = pool.pop_back()
 	return pool
 
-func hit(enemy, enemies):
-	enemy.hp -= 12 + ranks[0]*5
+func base(level):
+	return 12 + 2*(level-1) + ranks[0]*5
+
+func describe(i,level):
+	var n = ranks[i]
+	var detail = [
+		"Dano direto por flecha  %d → %d" % [base(level),base(level)+5],
+		"Lentidão de 65%%  •  %.1f → %.1f s" % [n*0.6,(n+1)*0.6],
+		"Dano aos vizinhos em 2,8 m  %d → %d" % [6*n,6*(n+1)],
+		"Vida recuperada por acerto  %d → %d" % [n,n+1],
+		"Dano a outro alvo em 5 m  %d → %d" % [8*n,8*(n+1)],
+		"Dano por segundo  %d → %d  •  %d s" % [4*n,4*(n+1),5 if n==4 else 3]]
+	return "%s\n%s\n%s  •  %s" % [TITLES[i],detail[i],"Ativa agora" if n==4 else "Nv. 5",MASTERY[i]]
+
+func deal(enemy,amount,kind,critical=false):
+	if amount<=0 or enemy.hp<=0:
+		return
+	var actual = mini(enemy.hp,amount)
+	enemy.hp -= actual
+	damage += actual
+	by_school[kind] += actual
+	struck.emit(enemy.body,actual,kind,critical)
+
+func hit(enemy,enemies,level,health):
+	hits += 1
+	links.clear()
+	var crit = ranks[0]==5 and hits%4==0
+	deal(enemy,base(level)*(2 if crit else 1),0,crit)
 	enemy.ice = ranks[1]*0.6
+	if ranks[1]==5 and enemy.kind!="boss":
+		enemy.freeze = 0.5
 	if ranks[5]:
-		enemy.poison = 3.0
-	chain_target = null
-	var nearest = null
-	var distance = 5.0
+		enemy.poison = 5.0 if ranks[5]==5 else 3.0
+	if ranks[2]==5:
+		deal(enemy,30,2)
+	var candidates = []
 	for other in enemies:
-		if other == enemy or other.hp <= 0:
+		if other==enemy or other.hp<=0:
 			continue
 		var d = enemy.body.position.distance_to(other.body.position)
-		if d <= 2.8:
-			other.hp -= ranks[2]*6
-		if d < distance:
-			nearest = other
-			chain_target = other.body
-			distance = d
-	if nearest != null:
-		nearest.hp -= ranks[4]*8
-	return ranks[3]
+		if d<=2.8:
+			deal(other,6*ranks[2],2)
+		if d<=5 and ranks[4] and other.hp>0:
+			candidates.append([d,other])
+	candidates.sort_custom(func(a,b): return a[0]<b[0])
+	for pair in candidates.slice(0,3 if ranks[4]==5 else 1):
+		links.append(pair[1].body.position)
+		deal(pair[1],8*ranks[4],4)
+	return ranks[3]*(2 if ranks[3]==5 and health<40 else 1)
 
-func tick(enemy, dt):
+func tick(enemy,dt):
 	enemy.ice = maxf(0,enemy.ice-dt)
-	enemy.hp -= minf(enemy.poison,dt)*4*ranks[5]
-	enemy.poison = maxf(0,enemy.poison-dt)
+	enemy.freeze = maxf(0,enemy.freeze-dt)
+	if enemy.poison>0:
+		enemy.tick += minf(enemy.poison,dt)
+		enemy.poison = maxf(0,enemy.poison-dt)
+		while enemy.tick>=0.5-0.00001:
+			enemy.tick -= 0.5
+			deal(enemy,2*ranks[5],5)
