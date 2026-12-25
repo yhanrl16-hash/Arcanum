@@ -36,7 +36,7 @@ func setup(powers, level, speed, rate):
 	book = powers
 	hero_level = level
 	size = Vector2(540,960)
-	caption("N Í V E L   %d" % level,48,34,GOLD)
+	caption("HERÓI   •   NV. %d" % level,48,34,GOLD)
 	caption("Dano %d  •  %.2f m/s  •  %.2f tiros/s" % [powers.base(level),speed,rate],103,19,Color.WHITE)
 	caption("Escolha uma\nmagia",378,24,GOLD)
 	for i in 5:
@@ -44,8 +44,8 @@ func setup(powers, level, speed, rate):
 	for index in powers.options():
 		var btn = Button.new()
 		var tint = Color(Powers.COLORS[index])
-		btn.text = "%s\nNv. %d → %d" % [Powers.NAMES[index],powers.ranks[index],powers.ranks[index]+1]
-		btn.add_theme_font_size_override("font_size",16)
+		btn.text = "%s\n%s\nGrau %d → %d" % [Powers.NAMES[index],Powers.ROLES[index],powers.ranks[index],powers.ranks[index]+1]
+		btn.add_theme_font_size_override("font_size",15)
 		btn.add_theme_color_override("font_color",tint)
 		btn.add_theme_stylebox_override("normal",style(tint,false))
 		for state in ["pressed","hover","hover_pressed"]:
